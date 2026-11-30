@@ -7,29 +7,17 @@ const ignore = () => {};
 /**
  * Koa destroys a stream body when the client leaves but listens for its
  * `error` only once it pipes it; a stream that errors on destroy (an undici
- * response body) in between would crash the process.
+ * response body) in between would crash the process. Every Koa response
+ * shares this prototype, so the setter is wrapped once.
  */
-class GuardedApp extends Koa {
-  constructor(...args: ConstructorParameters<typeof Koa>) {
-    super(...args);
-    const koaResponse: object = Object.getPrototypeOf(this.response);
-    Object.defineProperty(this.response, 'body', {
-      configurable: true,
-      enumerable: true,
-      get() {
-        return Reflect.get(koaResponse, 'body', this);
-      },
-      set(value: unknown) {
-        if (value instanceof Stream) value.on('error', ignore);
-        Reflect.set(koaResponse, 'body', value, this);
-      },
-    });
-  }
-}
+const koaResponse: object = Object.getPrototypeOf(new Koa().response);
+const body = Object.getOwnPropertyDescriptor(koaResponse, 'body');
+Object.defineProperty(koaResponse, 'body', {
+  ...body,
+  set(value: unknown) {
+    if (value instanceof Stream) value.on('error', ignore);
+    body?.set?.call(this, value);
+  },
+});
 
-/**
- * Typed as `koa` itself: `@types/koa` is not a dependency, so a consumer
- * resolves `koa` untyped, where a subclass declaration loses Koa's members.
- */
-export const App: typeof Koa = GuardedApp;
-export type App = Koa;
+export { Koa as App };
