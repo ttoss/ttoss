@@ -64,6 +64,12 @@ const useWizardNavigation = ({
   initialStep: number;
 }) => {
   const [currentStep, setCurrentStep] = React.useState(initialStep);
+  /**
+   * The furthest step the user has reached (the initial one counts): going
+   * back keeps every step up to it completed, so the user can return to it
+   * without clicking "Next" through each one.
+   */
+  const [furthestStep, setFurthestStep] = React.useState(initialStep);
   const [isNavigating, setIsNavigating] = React.useState(false);
   /**
    * The state above re-renders the buttons; this ref is what refuses a second
@@ -88,9 +94,22 @@ const useWizardNavigation = ({
         return 'active';
       }
 
-      return 'upcoming';
+      return stepIndex <= furthestStep ? 'completed' : 'upcoming';
     },
-    [currentStep]
+    [currentStep, furthestStep]
+  );
+
+  const moveTo = React.useCallback(
+    ({ stepIndex }: { stepIndex: number }) => {
+      // A step registers its own validation when it mounts.
+      stepValidationRef.current = null;
+      setCurrentStep(stepIndex);
+      setFurthestStep((furthest) => {
+        return Math.max(furthest, stepIndex);
+      });
+      onStepChange?.({ stepIndex });
+    },
+    [onStepChange]
   );
 
   const canLeaveStep = React.useCallback(async () => {
@@ -121,43 +140,70 @@ const useWizardNavigation = ({
       if (isLastStep) {
         onComplete?.();
       } else {
-        const nextStep = currentStep + 1;
-        // Clear validation before moving to next step
-        stepValidationRef.current = null;
-        setCurrentStep(nextStep);
-        onStepChange?.({ stepIndex: nextStep });
+        moveTo({ stepIndex: currentStep + 1 });
       }
     } finally {
       navigatingRef.current = false;
       setIsNavigating(false);
     }
-  }, [canLeaveStep, currentStep, isLastStep, onComplete, onStepChange]);
+  }, [canLeaveStep, currentStep, isLastStep, onComplete, moveTo]);
 
   const goToPrevious = React.useCallback(() => {
     if (!isFirstStep && !navigatingRef.current) {
-      const prevStep = currentStep - 1;
-      // Clear validation before moving to previous step
-      stepValidationRef.current = null;
-      setCurrentStep(prevStep);
-      onStepChange?.({ stepIndex: prevStep });
+      moveTo({ stepIndex: currentStep - 1 });
     }
-  }, [currentStep, isFirstStep, onStepChange]);
+  }, [currentStep, isFirstStep, moveTo]);
 
-  const goToStep = React.useCallback(
-    ({ stepIndex }: { stepIndex: number }) => {
-      if (
-        !navigatingRef.current &&
-        stepIndex >= 0 &&
-        stepIndex < totalSteps &&
-        stepIndex <= currentStep
-      ) {
-        // Clear validation before moving to the target step
-        stepValidationRef.current = null;
-        setCurrentStep(stepIndex);
-        onStepChange?.({ stepIndex });
+  /**
+   * Forward to a step already reached, as if clicking "Next" through each
+   * step on the way: the current step's validation and `onNext`, then each
+   * step's `onNext` in order. The first refusal stops there, on the step that
+   * refused, so the user sees why.
+   */
+  const goForwardTo = React.useCallback(
+    async ({ stepIndex }: { stepIndex: number }) => {
+      navigatingRef.current = true;
+      setIsNavigating(true);
+
+      try {
+        if (!(await canLeaveStep())) {
+          return;
+        }
+
+        for (let index = currentStep + 1; index < stepIndex; index += 1) {
+          const { onNext } = steps[index];
+
+          if (onNext && !(await onNext())) {
+            moveTo({ stepIndex: index });
+            return;
+          }
+        }
+
+        moveTo({ stepIndex });
+      } finally {
+        navigatingRef.current = false;
+        setIsNavigating(false);
       }
     },
-    [currentStep, totalSteps, onStepChange]
+    [canLeaveStep, currentStep, steps, moveTo]
+  );
+
+  const goToStep = React.useCallback(
+    async ({ stepIndex }: { stepIndex: number }) => {
+      if (navigatingRef.current || stepIndex < 0 || stepIndex >= totalSteps) {
+        return;
+      }
+
+      if (stepIndex <= currentStep) {
+        moveTo({ stepIndex });
+        return;
+      }
+
+      if (stepIndex <= furthestStep) {
+        await goForwardTo({ stepIndex });
+      }
+    },
+    [currentStep, furthestStep, totalSteps, moveTo, goForwardTo]
   );
 
   const setStepValidation = React.useCallback(

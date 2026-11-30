@@ -25,6 +25,9 @@ interface WizardStepListProps {
   onStepClick: (params: { stepIndex: number }) => void;
 }
 
+/** A completed step's indicator: a symbol, not copy. */
+const COMPLETED_MARK = '✓';
+
 const messages = defineMessages({
   stepListLabel: {
     defaultMessage: 'Wizard steps',
@@ -156,48 +159,45 @@ export const WizardStepList = ({
 
               return (
                 <Steps.Item key={index} index={index}>
+                  {/* The whole row, indicator and text, is the step's
+                      button: the user can click the step's name too. */}
                   <Flex
+                    role="button"
+                    tabIndex={isClickable ? 0 : -1}
+                    onClick={() => {
+                      if (isClickable) {
+                        onStepClick({ stepIndex: index });
+                      }
+                    }}
+                    onKeyDown={(e: React.KeyboardEvent) => {
+                      if (isClickable && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        onStepClick({ stepIndex: index });
+                      }
+                    }}
+                    aria-current={status === 'active' ? 'step' : undefined}
                     sx={{
                       flexDirection: isHorizontal ? 'column' : 'row',
                       alignItems: 'center',
                       gap: '2',
+                      cursor: isClickable ? 'pointer' : 'default',
                     }}
                   >
-                    <Box
-                      role="button"
-                      tabIndex={isClickable ? 0 : -1}
-                      onClick={() => {
-                        if (isClickable) {
-                          onStepClick({ stepIndex: index });
-                        }
-                      }}
-                      onKeyDown={(e: React.KeyboardEvent) => {
-                        if (
-                          isClickable &&
-                          (e.key === 'Enter' || e.key === ' ')
-                        ) {
-                          e.preventDefault();
-                          onStepClick({ stepIndex: index });
-                        }
-                      }}
-                      aria-current={status === 'active' ? 'step' : undefined}
-                      sx={{
-                        cursor: isClickable ? 'pointer' : 'default',
-                      }}
+                    <Steps.Indicator
+                      css={getWizardStepIndicatorSx({
+                        status,
+                        variant,
+                        isClickable,
+                      })}
                     >
-                      <Steps.Indicator
-                        css={getWizardStepIndicatorSx({
-                          status,
-                          variant,
-                          isClickable,
-                        })}
-                      >
-                        <Steps.Status
-                          complete="✓"
-                          incomplete={<Steps.Number />}
-                        />
-                      </Steps.Indicator>
-                    </Box>
+                      {/* The wizard's own status, not the list's: a step
+                          reached before going back stays done. */}
+                      {status === 'completed' ? (
+                        COMPLETED_MARK
+                      ) : (
+                        <Steps.Number />
+                      )}
+                    </Steps.Indicator>
                     <WizardStepText
                       step={step}
                       status={status}
@@ -208,7 +208,10 @@ export const WizardStepList = ({
                   {index < steps.length - 1 && (
                     <Steps.Separator
                       css={getWizardStepSeparatorSx({
-                        isCompleted: index < currentStep,
+                        isCompleted:
+                          getStepStatus({ stepIndex: index + 1 }) !==
+                          'upcoming',
+                        isVertical: !isHorizontal,
                         variant,
                       })}
                     />

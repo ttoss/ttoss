@@ -335,11 +335,25 @@ describe('Wizard step click navigation', () => {
     // Click on step 1 indicator (the checkmark)
     const stepIndicators = screen.getAllByRole('button');
     const step1Indicator = stepIndicators.find((btn) => {
-      return btn.textContent === '✓';
+      return btn.textContent?.startsWith('✓');
     });
 
     await act(async () => {
       step1Indicator?.click();
+    });
+
+    expect(screen.getByText('Step 1 Content')).toBeInTheDocument();
+  });
+
+  test('goes to a completed step when its name is clicked, not only its number', async () => {
+    render(<Wizard steps={createSteps()} />);
+
+    await act(async () => {
+      screen.getByText('Next').click();
+    });
+
+    await act(async () => {
+      screen.getByText('Step 1').click();
     });
 
     expect(screen.getByText('Step 1 Content')).toBeInTheDocument();
@@ -357,7 +371,7 @@ describe('Wizard step click navigation', () => {
     // Try to click step 1 indicator
     const stepIndicators = screen.getAllByRole('button');
     const step1Indicator = stepIndicators.find((btn) => {
-      return btn.textContent === '✓';
+      return btn.textContent?.startsWith('✓');
     });
 
     await act(async () => {

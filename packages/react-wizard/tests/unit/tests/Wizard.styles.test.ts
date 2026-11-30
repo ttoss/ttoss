@@ -135,6 +135,18 @@ describe('Wizard styles', () => {
     });
 
     expect(
+      getWizardStepSeparatorSx({
+        isCompleted: true,
+        isVertical: true,
+        variant: 'primary',
+      })
+    ).toEqual({
+      backgroundColor: 'action.text.primary.default',
+      opacity: 1,
+      minHeight: '1.5rem',
+    });
+
+    expect(
       getWizardStepTitleSx({ status: 'active', variant: 'spotlight-primary' })
     ).toEqual({
       color: 'display.text.accent.default',

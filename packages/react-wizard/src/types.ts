@@ -72,7 +72,8 @@ export interface WizardProps {
    */
   initialStep?: number;
   /**
-   * Allow clicking on completed steps to navigate back.
+   * Allow clicking on completed steps to navigate to them: back, or forward
+   * to a step already reached before going back.
    * Defaults to true.
    */
   allowStepClick?: boolean;
@@ -113,9 +114,12 @@ export interface WizardContextValue {
    */
   goToPrevious: () => void;
   /**
-   * Navigate to a specific step (only if it's completed or active).
+   * Navigate to a completed or active step. A step after the current one
+   * (reached before, then left by going back) is reached as if clicking
+   * "Next" through each step on the way: the first validation or `onNext`
+   * that refuses stops there.
    */
-  goToStep: (params: { stepIndex: number }) => void;
+  goToStep: (params: { stepIndex: number }) => Promise<void>;
   /**
    * Whether the wizard is on the first step.
    */

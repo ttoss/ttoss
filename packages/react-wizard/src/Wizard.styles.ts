@@ -234,11 +234,20 @@ export const getWizardStepIndicatorSx = ({
   } as const;
 };
 
+/**
+ * A vertical list's separators share whatever height the content leaves, so
+ * next to a short step they would shrink to nothing and the steps would touch:
+ * each keeps at least this much, and the wizard grows instead.
+ */
+const VERTICAL_SEPARATOR_MIN_HEIGHT = '1.5rem';
+
 export const getWizardStepSeparatorSx = ({
   isCompleted,
+  isVertical = false,
   variant = 'spotlight-accent',
 }: {
   isCompleted: boolean;
+  isVertical?: boolean;
   variant?: WizardVariant;
 }) => {
   const variantStyles = getVariantStyles(variant);
@@ -246,6 +255,7 @@ export const getWizardStepSeparatorSx = ({
   return {
     backgroundColor: variantStyles.accentTextColor,
     opacity: isCompleted ? 1 : 0.4,
+    ...(isVertical ? { minHeight: VERTICAL_SEPARATOR_MIN_HEIGHT } : {}),
   } as const;
 };
 
