@@ -275,7 +275,7 @@ Authentication lives in [`@ttoss/http-server-auth`](https://ttoss.dev/docs/modul
 
 All exports are re-exported from established Koa ecosystem packages:
 
-- **`App`** - [Koa application](https://github.com/koajs/koa)
+- **`App`** - [Koa application](https://github.com/koajs/koa) that gives every stream body an `error` listener, so a stream that errors when Koa destroys it after the client left (an undici response body) does not crash the process
 - **`Router`** - [Koa router](https://github.com/koajs/router) for routing
 - **`bodyParser`** - [Koa body parser](https://github.com/koajs/bodyparser) for JSON/form parsing
 - **`cors`** - [Koa CORS](https://github.com/koajs/cors) for cross-origin requests

@@ -2,8 +2,9 @@ import { bodyParser } from '@koa/bodyparser';
 import cors from '@koa/cors';
 import multer from '@koa/multer';
 import Router from '@koa/router';
-import App from 'koa';
 import serve from 'koa-static';
+
+import { App } from './App';
 
 export { App, bodyParser, cors, multer, Router, serve };
 export * from './addHealthCheck';
