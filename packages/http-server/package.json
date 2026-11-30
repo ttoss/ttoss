@@ -1,6 +1,6 @@
 {
   "name": "@ttoss/http-server",
-  "version": "0.15.3",
+  "version": "0.15.4",
   "description": "HTTP Server for ttoss environment",
   "keywords": [
     "koa",

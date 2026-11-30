@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.15.4](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server%400.15.3...%40ttoss%2Fhttp-server%400.15.4) (2026-11-30)
+
+### Bug Fixes
+
+- **http-server:** keep the koa type on app for consumers ([#1478](https://github.com/ttoss/ttoss/issues/1478)) ([fe79bcf](https://github.com/ttoss/ttoss/commit/fe79bcfaa85a755a0c4919915b00ea9324a970b5))
+- **http-server:** keep the stream body patch through tree shaking ([#1479](https://github.com/ttoss/ttoss/issues/1479)) ([ea4ae47](https://github.com/ttoss/ttoss/commit/ea4ae470d7b8b6b0faec7296268922cbc7b0a0d4))
+
 ## [0.15.3](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server%400.15.2...%40ttoss%2Fhttp-server%400.15.3) (2026-11-30)
 
 ### Bug Fixes

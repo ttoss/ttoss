@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.19.11](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fgraphql-api-server%400.19.10...%40ttoss%2Fgraphql-api-server%400.19.11) (2026-11-30)
+
+**Note:** Version bump only for package @ttoss/graphql-api-server
+
 ## [0.19.10](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fgraphql-api-server%400.19.9...%40ttoss%2Fgraphql-api-server%400.19.10) (2026-11-30)
 
 **Note:** Version bump only for package @ttoss/graphql-api-server
