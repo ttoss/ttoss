@@ -298,6 +298,30 @@ export const InitialStep: Story = {
 };
 
 /**
+ * An edit opened on its last step: go back to any step, then click a step
+ * after it (still marked done) to return, running each step's validation and
+ * `onNext` on the way. The short steps keep their spacing in the vertical list.
+ */
+export const ReturnToReachedStep: Story = {
+  args: {
+    steps: [
+      ...basicSteps,
+      {
+        title: 'Done',
+        description: 'A short step',
+        content: <Text>All set.</Text>,
+      },
+    ],
+    layout: 'left',
+    variant: 'spotlight-primary',
+    initialStep: 3,
+    onComplete: () => {
+      alert('Wizard completed!');
+    },
+  },
+};
+
+/**
  * Wizard with step click navigation disabled.
  * Users cannot click on completed steps to go back.
  */

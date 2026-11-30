@@ -25,6 +25,9 @@ interface WizardStepListProps {
   onStepClick: (params: { stepIndex: number }) => void;
 }
 
+/** A completed step's indicator: a symbol, not copy. */
+const COMPLETED_MARK = '✓';
+
 const messages = defineMessages({
   stepListLabel: {
     defaultMessage: 'Wizard steps',
@@ -192,10 +195,13 @@ export const WizardStepList = ({
                           isClickable,
                         })}
                       >
-                        <Steps.Status
-                          complete="✓"
-                          incomplete={<Steps.Number />}
-                        />
+                        {/* The wizard's own status, not the list's: a step
+                            reached before going back stays done. */}
+                        {status === 'completed' ? (
+                          COMPLETED_MARK
+                        ) : (
+                          <Steps.Number />
+                        )}
                       </Steps.Indicator>
                     </Box>
                     <WizardStepText
@@ -208,7 +214,10 @@ export const WizardStepList = ({
                   {index < steps.length - 1 && (
                     <Steps.Separator
                       css={getWizardStepSeparatorSx({
-                        isCompleted: index < currentStep,
+                        isCompleted:
+                          getStepStatus({ stepIndex: index + 1 }) !==
+                          'upcoming',
+                        isVertical: !isHorizontal,
                         variant,
                       })}
                     />

@@ -53,17 +53,17 @@ Labels are customizable, so applications can localize them as needed.
 
 ## Props
 
-| Prop             | Type                                                                                | Default              | Description                                                     |
-| ---------------- | ----------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------- |
-| `steps`          | `WizardStep[]`                                                                      | —                    | Array of step definitions.                                      |
-| `layout`         | `'top' \| 'right' \| 'bottom' \| 'left'`                                            | `'top'`              | Position of the step list relative to content.                  |
-| `variant`        | `'spotlight-accent' \| 'spotlight-primary' \| 'primary' \| 'secondary' \| 'accent'` | `'spotlight-accent'` | Visual variant for the shell, step accents, and primary action. |
-| `onComplete`     | `() => void`                                                                        | —                    | Called when the user finishes the last step.                    |
-| `onCancel`       | `() => void`                                                                        | —                    | Called on cancel. If omitted, cancel button is hidden.          |
-| `onStepChange`   | `(params: { stepIndex: number }) => void`                                           | —                    | Called when the active step changes.                            |
-| `initialStep`    | `number`                                                                            | `0`                  | The initially active step index.                                |
-| `allowStepClick` | `boolean`                                                                           | `true`               | Allow clicking completed steps to navigate back.                |
-| `labels`         | `Partial<{ previous: string; next: string; finish: string; cancel: string }>`       | —                    | Override the built-in navigation labels.                        |
+| Prop             | Type                                                                                | Default              | Description                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------- |
+| `steps`          | `WizardStep[]`                                                                      | —                    | Array of step definitions.                                                            |
+| `layout`         | `'top' \| 'right' \| 'bottom' \| 'left'`                                            | `'top'`              | Position of the step list relative to content.                                        |
+| `variant`        | `'spotlight-accent' \| 'spotlight-primary' \| 'primary' \| 'secondary' \| 'accent'` | `'spotlight-accent'` | Visual variant for the shell, step accents, and primary action.                       |
+| `onComplete`     | `() => void`                                                                        | —                    | Called when the user finishes the last step.                                          |
+| `onCancel`       | `() => void`                                                                        | —                    | Called on cancel. If omitted, cancel button is hidden.                                |
+| `onStepChange`   | `(params: { stepIndex: number }) => void`                                           | —                    | Called when the active step changes.                                                  |
+| `initialStep`    | `number`                                                                            | `0`                  | The initially active step index.                                                      |
+| `allowStepClick` | `boolean`                                                                           | `true`               | Allow clicking completed steps: back, or forward to a step reached before going back. |
+| `labels`         | `Partial<{ previous: string; next: string; finish: string; cancel: string }>`       | —                    | Override the built-in navigation labels.                                              |
 
 ## WizardStep
 
@@ -111,18 +111,18 @@ const StepContent = () => {
 
 ### useWizard Return Value
 
-| Property            | Type                                                    | Description                                                                                                                                  |
-| ------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `currentStep`       | `number`                                                | Current active step index.                                                                                                                   |
-| `totalSteps`        | `number`                                                | Total number of steps.                                                                                                                       |
-| `goToNext`          | `() => Promise<void>`                                   | Navigate to the next step.                                                                                                                   |
-| `goToPrevious`      | `() => void`                                            | Navigate to the previous step.                                                                                                               |
-| `goToStep`          | `(params: { stepIndex: number }) => void`               | Navigate to a specific step.                                                                                                                 |
-| `isFirstStep`       | `boolean`                                               | Whether the wizard is on the first step.                                                                                                     |
-| `isLastStep`        | `boolean`                                               | Whether the wizard is on the last step.                                                                                                      |
-| `isNavigating`      | `boolean`                                               | Whether `goToNext` is waiting on the step's validation or `onNext`; while true the next/finish button loads and every navigation is refused. |
-| `getStepStatus`     | `(params: { stepIndex: number }) => WizardStepStatus`   | Get the status of a step by index.                                                                                                           |
-| `setStepValidation` | `(validate: () => boolean \| Promise<boolean>) => void` | Register a validation function for the current step content.                                                                                 |
+| Property            | Type                                                    | Description                                                                                                                                                                  |
+| ------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `currentStep`       | `number`                                                | Current active step index.                                                                                                                                                   |
+| `totalSteps`        | `number`                                                | Total number of steps.                                                                                                                                                       |
+| `goToNext`          | `() => Promise<void>`                                   | Navigate to the next step.                                                                                                                                                   |
+| `goToPrevious`      | `() => void`                                            | Navigate to the previous step.                                                                                                                                               |
+| `goToStep`          | `(params: { stepIndex: number }) => Promise<void>`      | Navigate to a specific step: back, or forward to a step reached before going back, running each step's validation and `onNext` on the way and stopping on the first refusal. |
+| `isFirstStep`       | `boolean`                                               | Whether the wizard is on the first step.                                                                                                                                     |
+| `isLastStep`        | `boolean`                                               | Whether the wizard is on the last step.                                                                                                                                      |
+| `isNavigating`      | `boolean`                                               | Whether `goToNext` is waiting on the step's validation or `onNext`; while true the next/finish button loads and every navigation is refused.                                 |
+| `getStepStatus`     | `(params: { stepIndex: number }) => WizardStepStatus`   | Get the status of a step by index.                                                                                                                                           |
+| `setStepValidation` | `(validate: () => boolean \| Promise<boolean>) => void` | Register a validation function for the current step content.                                                                                                                 |
 
 ## Example: Form with Step-by-Step Validation
 
