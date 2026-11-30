@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [11.6.0](https://github.com/ttoss/ttoss/compare/%40docs%2Fstorybook%4011.5.0...%40docs%2Fstorybook%4011.6.0) (2026-11-30)
+
+### Features
+
+- **react-wizard:** return to a reached step, clickable step names, vertical step spacing ([#1475](https://github.com/ttoss/ttoss/issues/1475)) ([0f254b0](https://github.com/ttoss/ttoss/commit/0f254b09755a980aab5b5799cde8732ce9d00c28))
+
 # [11.5.0](https://github.com/ttoss/ttoss/compare/%40docs%2Fstorybook%4011.4.6...%40docs%2Fstorybook%4011.5.0) (2026-11-26)
 
 ### Features
