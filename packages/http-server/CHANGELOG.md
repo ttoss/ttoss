@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.15.3](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server%400.15.2...%40ttoss%2Fhttp-server%400.15.3) (2026-11-30)
+
+### Bug Fixes
+
+- **http-server:** a stream body erroring on destroy does not crash the process ([#1477](https://github.com/ttoss/ttoss/issues/1477)) ([5efffc4](https://github.com/ttoss/ttoss/commit/5efffc4b7194e4ef0f2dc5d5dd697651b3b06ed1))
+
 ## [0.15.2](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server%400.15.1...%40ttoss%2Fhttp-server%400.15.2) (2026-11-25)
 
 ### Bug Fixes

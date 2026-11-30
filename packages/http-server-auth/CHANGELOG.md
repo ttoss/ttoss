@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.13.4](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-auth%400.13.3...%40ttoss%2Fhttp-server-auth%400.13.4) (2026-11-30)
+
+**Note:** Version bump only for package @ttoss/http-server-auth
+
 ## [0.13.3](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-auth%400.13.2...%40ttoss%2Fhttp-server-auth%400.13.3) (2026-11-28)
 
 **Note:** Version bump only for package @ttoss/http-server-auth
