@@ -3,6 +3,7 @@ import {
   getWizardShellSx,
   getWizardStepDescriptionSx,
   getWizardStepIndicatorSx,
+  getWizardStepItemSx,
   getWizardStepListSx,
   getWizardStepSeparatorSx,
   getWizardStepTitleSx,
@@ -134,17 +135,13 @@ describe('Wizard styles', () => {
       opacity: 0.4,
     });
 
-    expect(
-      getWizardStepSeparatorSx({
-        isCompleted: true,
-        isVertical: true,
-        variant: 'primary',
-      })
-    ).toEqual({
-      backgroundColor: 'action.text.primary.default',
-      opacity: 1,
-      minHeight: '1.5rem',
+    expect(getWizardStepItemSx({ isVertical: true, isLast: false })).toEqual({
+      minHeight: 'calc(var(--steps-size) + var(--steps-gutter) * 2 + 1.5rem)',
     });
+    expect(getWizardStepItemSx({ isVertical: true, isLast: true })).toEqual({});
+    expect(getWizardStepItemSx({ isVertical: false, isLast: false })).toEqual(
+      {}
+    );
 
     expect(
       getWizardStepTitleSx({ status: 'active', variant: 'spotlight-primary' })
