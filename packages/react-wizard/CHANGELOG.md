@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.13.1](https://github.com/ttoss/ttoss/compare/%40ttoss%2Freact-wizard%400.13.0...%40ttoss%2Freact-wizard%400.13.1) (2026-11-30)
+
+### Bug Fixes
+
+- **react-wizard:** keep room for the vertical step line on short steps ([#1476](https://github.com/ttoss/ttoss/issues/1476)) ([5398796](https://github.com/ttoss/ttoss/commit/5398796f8db1aa3b43d18a0b03a316bd1bb7fd83))
+
 # [0.13.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Freact-wizard%400.12.0...%40ttoss%2Freact-wizard%400.13.0) (2026-11-30)
 
 ### Features
