@@ -127,13 +127,17 @@ describe('Wizard forward navigation to a step already reached', () => {
     await click('go 0');
 
     const indicators = screen.getAllByRole('button').filter((button) => {
-      return button.textContent === '✓';
+      return button.textContent?.startsWith('✓');
     });
     expect(indicators).toHaveLength(3);
 
     await act(async () => {
       indicators[2].click();
     });
+    expect(current()).toBe('3');
+
+    await click('go 0');
+    await click('Step 4');
     expect(current()).toBe('3');
   });
 });

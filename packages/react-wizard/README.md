@@ -53,17 +53,17 @@ Labels are customizable, so applications can localize them as needed.
 
 ## Props
 
-| Prop             | Type                                                                                | Default              | Description                                                                           |
-| ---------------- | ----------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------- |
-| `steps`          | `WizardStep[]`                                                                      | —                    | Array of step definitions.                                                            |
-| `layout`         | `'top' \| 'right' \| 'bottom' \| 'left'`                                            | `'top'`              | Position of the step list relative to content.                                        |
-| `variant`        | `'spotlight-accent' \| 'spotlight-primary' \| 'primary' \| 'secondary' \| 'accent'` | `'spotlight-accent'` | Visual variant for the shell, step accents, and primary action.                       |
-| `onComplete`     | `() => void`                                                                        | —                    | Called when the user finishes the last step.                                          |
-| `onCancel`       | `() => void`                                                                        | —                    | Called on cancel. If omitted, cancel button is hidden.                                |
-| `onStepChange`   | `(params: { stepIndex: number }) => void`                                           | —                    | Called when the active step changes.                                                  |
-| `initialStep`    | `number`                                                                            | `0`                  | The initially active step index.                                                      |
-| `allowStepClick` | `boolean`                                                                           | `true`               | Allow clicking completed steps: back, or forward to a step reached before going back. |
-| `labels`         | `Partial<{ previous: string; next: string; finish: string; cancel: string }>`       | —                    | Override the built-in navigation labels.                                              |
+| Prop             | Type                                                                                | Default              | Description                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `steps`          | `WizardStep[]`                                                                      | —                    | Array of step definitions.                                                                                      |
+| `layout`         | `'top' \| 'right' \| 'bottom' \| 'left'`                                            | `'top'`              | Position of the step list relative to content.                                                                  |
+| `variant`        | `'spotlight-accent' \| 'spotlight-primary' \| 'primary' \| 'secondary' \| 'accent'` | `'spotlight-accent'` | Visual variant for the shell, step accents, and primary action.                                                 |
+| `onComplete`     | `() => void`                                                                        | —                    | Called when the user finishes the last step.                                                                    |
+| `onCancel`       | `() => void`                                                                        | —                    | Called on cancel. If omitted, cancel button is hidden.                                                          |
+| `onStepChange`   | `(params: { stepIndex: number }) => void`                                           | —                    | Called when the active step changes.                                                                            |
+| `initialStep`    | `number`                                                                            | `0`                  | The initially active step index.                                                                                |
+| `allowStepClick` | `boolean`                                                                           | `true`               | Allow clicking a completed step (its number or its name): back, or forward to a step reached before going back. |
+| `labels`         | `Partial<{ previous: string; next: string; finish: string; cancel: string }>`       | —                    | Override the built-in navigation labels.                                                                        |
 
 ## WizardStep
 
