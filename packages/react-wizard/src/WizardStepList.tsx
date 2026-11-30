@@ -7,6 +7,7 @@ import type { WizardLayout, WizardStep, WizardStepStatus } from './types';
 import {
   getWizardStepDescriptionSx,
   getWizardStepIndicatorSx,
+  getWizardStepItemSx,
   getWizardStepListSx,
   getWizardStepSeparatorSx,
   getWizardStepTitleSx,
@@ -158,7 +159,14 @@ export const WizardStepList = ({
                 index !== currentStep;
 
               return (
-                <Steps.Item key={index} index={index}>
+                <Steps.Item
+                  key={index}
+                  index={index}
+                  css={getWizardStepItemSx({
+                    isVertical: !isHorizontal,
+                    isLast: index === steps.length - 1,
+                  })}
+                >
                   {/* The whole row, indicator and text, is the step's
                       button: the user can click the step's name too. */}
                   <Flex
@@ -211,7 +219,6 @@ export const WizardStepList = ({
                         isCompleted:
                           getStepStatus({ stepIndex: index + 1 }) !==
                           'upcoming',
-                        isVertical: !isHorizontal,
                         variant,
                       })}
                     />
