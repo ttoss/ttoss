@@ -126,6 +126,7 @@ The main authentication component that renders sign-in, sign-up, and password re
 - `initialScreen?: AuthScreen` - The screen shown first, e.g. `{ value: 'signUp' }` for a sign-up link. Read on mount only. Defaults to `signIn`.
 - `autoSignInAfterSignUp?: boolean` - Sign the user in right after they confirm the sign-up code, instead of sending them back to the sign-in screen (see [Auto sign-in after sign-up](#auto-sign-in-after-sign-up)). Defaults to `false`.
 - `onAuthEvent?: (event: AuthEvent) => void` - Called on every screen shown and on the outcome of every action, including the user mistakes `onError` skips (see [Tracking the auth flow](#tracking-the-auth-flow))
+- `resolveErrorMessage?: ({ action, error }) => string | undefined` - Lets the app explain a failed sign-in or sign-up in its own words (see [Your own error messages](#your-own-error-messages))
 
 **Example:**
 
@@ -172,6 +173,26 @@ Amplify only offers this within the browser session that ran `signUp`. A user wh
 <Auth
   onAuthEvent={(event) => {
     posthog.capture(`auth_${event.type}`, event);
+  }}
+/>
+```
+
+### Your own error messages
+
+`resolveErrorMessage` runs when a sign-in or sign-up fails. Return the message to show, or `undefined` to keep the component's. An error you answer is shown as is and is **not** passed to `onError`: it is yours to explain, not a fault.
+
+Use it for refusals only your user pool knows about, such as one your `preSignUp` Lambda raises. Cognito returns those as `UserLambdaValidationException`, with the Lambda's message after `PreSignUp failed with error`:
+
+```tsx
+<Auth
+  resolveErrorMessage={({ action, error }) => {
+    if (
+      action === 'signUp' &&
+      error.message.includes('FEDERATED_ACCOUNT_EXISTS')
+    ) {
+      return intl.formatMessage(messages.signInWithGoogleInstead);
+    }
+    return undefined;
   }}
 />
 ```
