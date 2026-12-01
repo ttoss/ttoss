@@ -2,7 +2,7 @@ import type { useAuthScreen } from '@ttoss/react-auth-core';
 import { defineMessages } from '@ttoss/react-i18n';
 import type { useNotifications } from '@ttoss/react-notifications';
 
-import type { Emit } from './authEvents';
+import type { AuthAction, Emit } from './authEvents';
 
 export const messages = defineMessages({
   signedInSuccessfully: {
@@ -81,8 +81,19 @@ export const forgotPasswordErrorMessage = (
     : fm(messages.genericError);
 };
 
+/**
+ * The app's own message for a failed action, or `undefined` to keep the
+ * package's. An error it answers is the app's to explain, so it never reaches
+ * `onError`.
+ */
+export type ResolveErrorMessage = (args: {
+  action: AuthAction;
+  error: Error;
+}) => string | undefined;
+
 export type HandlerDeps = {
   onError?: (error: Error) => void;
+  resolveErrorMessage?: ResolveErrorMessage;
   emit: Emit;
   autoSignInAfterSignUp?: boolean;
   fm: Fm;

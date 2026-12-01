@@ -30,6 +30,7 @@ import {
   type HandlerDeps,
   isUserError,
   messages,
+  type ResolveErrorMessage,
   signInErrorMessage,
 } from './authShared';
 import { useConfirmSignUpHandler } from './useConfirmSignUpHandler';
@@ -38,6 +39,7 @@ export type { AuthAction, AuthEvent } from './authEvents';
 
 const useSignHandlers = ({
   onError,
+  resolveErrorMessage,
   emit,
   autoSignInAfterSignUp,
   fm,
@@ -83,6 +85,11 @@ const useSignHandlers = ({
           });
           return;
         }
+        const appMessage = resolveErrorMessage?.({ action: 'signIn', error });
+        if (appMessage) {
+          addNotification({ type: 'error', message: appMessage });
+          return;
+        }
         if (!isUserError(error)) onError?.(error);
         addNotification({
           type: 'error',
@@ -90,7 +97,7 @@ const useSignHandlers = ({
         });
       }
     },
-    [addNotification, fm, setScreen, onError, emit]
+    [addNotification, fm, setScreen, onError, resolveErrorMessage, emit]
   );
 
   const onSignUp = React.useCallback<OnSignUp>(
@@ -120,11 +127,24 @@ const useSignHandlers = ({
           });
           return;
         }
+        const appMessage = resolveErrorMessage?.({ action: 'signUp', error });
+        if (appMessage) {
+          addNotification({ type: 'error', message: appMessage });
+          return;
+        }
         if (!isUserError(error)) onError?.(error);
         addNotification({ type: 'error', message: fm(messages.genericError) });
       }
     },
-    [setScreen, addNotification, onError, fm, emit, autoSignInAfterSignUp]
+    [
+      setScreen,
+      addNotification,
+      onError,
+      resolveErrorMessage,
+      fm,
+      emit,
+      autoSignInAfterSignUp,
+    ]
   );
 
   const onConfirmSignUpWithCode = useConfirmSignUpHandler({
@@ -263,10 +283,18 @@ export type AuthProps = Pick<
    * app's Amplify config must declare `Auth.Cognito.loginWith.oauth`.
    */
   socialProviders?: SocialProvider[];
+  /**
+   * Lets the app explain a failed sign-in or sign-up in its own words, such as
+   * a refusal its pre sign-up trigger raised. Return the message to show, or
+   * `undefined` to keep the package's. An error the app answers is shown as
+   * is and is not passed to `onError`.
+   */
+  resolveErrorMessage?: ResolveErrorMessage;
 };
 
 export const Auth = (props: AuthProps) => {
-  const { onError, onAuthEvent, autoSignInAfterSignUp } = props;
+  const { onError, onAuthEvent, autoSignInAfterSignUp, resolveErrorMessage } =
+    props;
   const { intl } = useI18n();
   const { screen, setScreen } = useAuthScreen(props.initialScreen);
   const { addNotification } = useNotifications();
@@ -279,6 +307,7 @@ export const Auth = (props: AuthProps) => {
   const { onSignIn, onSignUp, onConfirmSignUpWithCode, onSocialSignIn } =
     useSignHandlers({
       onError,
+      resolveErrorMessage,
       emit,
       autoSignInAfterSignUp,
       fm,
