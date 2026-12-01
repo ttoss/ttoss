@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 5.2.0 (2026-12-01)
+
+### Features
+
+- **react-auth-cognito:** resolveErrorMessage lets the app explain a failed sign-in or sign-up ([#1481](https://github.com/ttoss/ttoss/issues/1481)) ([8ce796a](https://github.com/ttoss/ttoss/commit/8ce796ac9046494666280410c7afb702be37c52e))
+
 # [5.1.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Freact-auth-cognito%405.0.4...%40ttoss%2Freact-auth-cognito%405.1.0) (2026-11-23)
 
 ### Features
