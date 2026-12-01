@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [6.2.0](https://github.com/ttoss/ttoss/compare/carlin%406.1.1...carlin%406.2.0) (2026-12-01)
+
+### Features
+
+- **carlin:** the Lambda build fails when the built code throws while loading ([#1480](https://github.com/ttoss/ttoss/issues/1480)) ([217e56d](https://github.com/ttoss/ttoss/commit/217e56dfe53c14b3b0668343a12012bbade7c06e))
+
 ## [6.1.1](https://github.com/ttoss/ttoss/compare/carlin%406.1.0...carlin%406.1.1) (2026-11-25)
 
 ### Bug Fixes

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [15.4.0](https://github.com/ttoss/ttoss/compare/%40docs%2Fwebsite%4015.3.0...%40docs%2Fwebsite%4015.4.0) (2026-12-01)
+
+### Features
+
+- **carlin:** the Lambda build fails when the built code throws while loading ([#1480](https://github.com/ttoss/ttoss/issues/1480)) ([217e56d](https://github.com/ttoss/ttoss/commit/217e56dfe53c14b3b0668343a12012bbade7c06e))
+
 # [15.3.0](https://github.com/ttoss/ttoss/compare/%40docs%2Fwebsite%4015.2.1...%40docs%2Fwebsite%4015.3.0) (2026-11-27)
 
 ### Features
