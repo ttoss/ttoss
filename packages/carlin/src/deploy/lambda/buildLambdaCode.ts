@@ -6,6 +6,7 @@ import { typescriptConfig } from '@ttoss/config';
 import * as esbuild from 'esbuild';
 
 import { log } from '../../utils/log';
+import { checkLambdaCodeLoads } from './checkLambdaCodeLoads';
 
 const logPrefix = 'lambda';
 
@@ -14,6 +15,9 @@ const logPrefix = 'lambda';
  * CJS format. When building as ESM, it will split the code into multiple files,
  * which reduces the payload size when deploying the Lambda function. The file
  * extension of the output files will be `.mjs` for ESM and `.cjs` for CJS.
+ *
+ * The build ends by loading every entry point it emitted and throws if one
+ * fails, so code that crashes at initialization is never uploaded.
  */
 export const buildLambdaCode = async ({
   lambdaEntryPoints,
@@ -101,5 +105,5 @@ export const buildLambdaCode = async ({
       return path.resolve(process.cwd(), outputPath);
     });
 
-  return { lambdaEntryOutputs };
+  checkLambdaCodeLoads({ lambdaEntryOutputs });
 };

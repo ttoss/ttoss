@@ -10,12 +10,12 @@ beforeAll(() => {
   }
 });
 
-test('build lambda code properly as esm', () => {
+test('build lambda code properly as esm', async () => {
   const lambdaEntryPoints = ['lambda.ts', 'module1/method1.ts'];
 
   const outDir = `${lambdaOutdir}/esm`;
 
-  buildLambdaCode({
+  await buildLambdaCode({
     lambdaExternal: [],
     lambdaEntryPoints,
     lambdaEntryPointsBaseDir: 'tests/fixtures/lambdaCodeExample',
@@ -28,12 +28,12 @@ test('build lambda code properly as esm', () => {
   }
 });
 
-test('build lambda code properly as cjs', () => {
+test('build lambda code properly as cjs', async () => {
   const lambdaEntryPoints = ['lambda.ts', 'module1/method1.ts'];
 
   const outDir = `${lambdaOutdir}/cjs`;
 
-  buildLambdaCode({
+  await buildLambdaCode({
     lambdaExternal: [],
     lambdaEntryPoints,
     lambdaEntryPointsBaseDir: 'tests/fixtures/lambdaCodeExample',
@@ -47,10 +47,10 @@ test('build lambda code properly as cjs', () => {
   }
 });
 
-test('writes a linked source map without sources when lambdaSourceMaps is true', () => {
+test('writes a linked source map without sources when lambdaSourceMaps is true', async () => {
   const outDir = `${lambdaOutdir}/sourcemap`;
 
-  buildLambdaCode({
+  await buildLambdaCode({
     lambdaExternal: [],
     lambdaEntryPoints: ['lambda.ts'],
     lambdaEntryPointsBaseDir: 'tests/fixtures/lambdaCodeExample',
@@ -66,10 +66,10 @@ test('writes a linked source map without sources when lambdaSourceMaps is true',
   expect(map.sourcesContent).toBeUndefined();
 });
 
-test('writes no source map by default', () => {
+test('writes no source map by default', async () => {
   const outDir = `${lambdaOutdir}/nosourcemap`;
 
-  buildLambdaCode({
+  await buildLambdaCode({
     lambdaExternal: [],
     lambdaEntryPoints: ['lambda.ts'],
     lambdaEntryPointsBaseDir: 'tests/fixtures/lambdaCodeExample',

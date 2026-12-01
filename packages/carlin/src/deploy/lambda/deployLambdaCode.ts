@@ -3,7 +3,6 @@ import path from 'node:path';
 
 import { log } from '../../utils/log';
 import { buildLambdaCode } from './buildLambdaCode';
-import { checkLambdaCodeLoads } from './checkLambdaCodeLoads';
 import { deployLambdaLayers } from './deployLambdaLayers';
 import { uploadCodeToECR } from './uploadCodeToECR';
 import { uploadCodeToS3 } from './uploadCodeToS3';
@@ -17,7 +16,6 @@ export const deployLambdaCode = async ({
   lambdaEntryPoints,
   lambdaEntryPointsBaseDir = 'src',
   lambdaFormat,
-  lambdaLoadCheck = false,
   lambdaOutdir = 'out',
   lambdaSourceMaps,
   stackName,
@@ -28,7 +26,6 @@ export const deployLambdaCode = async ({
   lambdaEntryPoints: string[];
   lambdaEntryPointsBaseDir?: string;
   lambdaFormat?: 'esm' | 'cjs';
-  lambdaLoadCheck?: boolean;
   lambdaOutdir?: string;
   lambdaSourceMaps?: boolean;
   stackName: string;
@@ -46,7 +43,7 @@ export const deployLambdaCode = async ({
     }
   }
 
-  const { lambdaEntryOutputs } = await buildLambdaCode({
+  await buildLambdaCode({
     lambdaExternal,
     lambdaEntryPoints,
     lambdaEntryPointsBaseDir,
@@ -54,10 +51,6 @@ export const deployLambdaCode = async ({
     lambdaOutdir,
     lambdaSourceMaps,
   });
-
-  if (lambdaLoadCheck) {
-    checkLambdaCodeLoads({ lambdaEntryOutputs });
-  }
 
   const { bucket, key, versionId } = await uploadCodeToS3({
     stackName,

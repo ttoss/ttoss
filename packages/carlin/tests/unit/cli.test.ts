@@ -402,23 +402,6 @@ describe('lambda-source-maps option', () => {
   });
 });
 
-describe('lambda-load-check option', () => {
-  test('should not check that the Lambda code loads by default', async () => {
-    const argv = await parseCli('deploy', {});
-    expect(argv.lambdaLoadCheck).toEqual(false);
-  });
-
-  test('should accept lambda-load-check option', async () => {
-    const argv = await parseCli('deploy', { lambdaLoadCheck: true });
-    expect(argv.lambdaLoadCheck).toEqual(true);
-  });
-
-  test('should accept the --lambda-load-check flag', async () => {
-    const argv = await parseCli('deploy --lambda-load-check', {});
-    expect(argv.lambdaLoadCheck).toEqual(true);
-  });
-});
-
 describe('upload-source-maps option', () => {
   test('should exclude source maps by default', async () => {
     const argv = await parseCli('deploy static-app', {});
