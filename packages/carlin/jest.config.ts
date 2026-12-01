@@ -6,10 +6,10 @@ const config = jestConfig({
   coveragePathIgnorePatterns: ['<rootDir>/tests/'],
   coverageThreshold: {
     global: {
-      statements: 84.45,
-      branches: 76.35,
-      lines: 84.4,
-      functions: 85.4,
+      statements: 85.0,
+      branches: 77.0,
+      lines: 84.95,
+      functions: 85.75,
     },
   },
   moduleNameMapper: {

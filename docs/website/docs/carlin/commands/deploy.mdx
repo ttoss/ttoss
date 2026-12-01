@@ -168,6 +168,10 @@ Carlin builds Lambda entry points with esbuild, uploads the bundle to S3, and pa
 carlin deploy --lambda-source-maps
 ```
 
+### Load Check
+
+Every Lambda build ends by loading each built entry point in a separate Node.js process, the way the Lambda runtime does (`require` for `cjs`, `import()` for `esm`). If one throws while loading, the deploy stops with that error before the upload, and the stack keeps its current code. Unit tests run the source, not the bundle, so a crash the bundle alone has, such as a module initialized out of order, shows up only here or in the function itself. Only the module's top-level code runs; the handler is not invoked. That code runs on the deploying machine, so it needs whatever it reads at load (environment variables, `--lambda-external` modules installed); an `@aws-sdk/*` module missing there is stubbed, since the Lambda runtime provides it.
+
 ### Runtime Configuration
 
 You can specify the Node.js runtime version for Lambda functions using `--lambda-runtime`. Default is `nodejs24.x`.
@@ -280,15 +284,14 @@ After deployment, outputs are saved to `.carlin/$STACK_NAME.json` and `.carlin/l
 ### Options
 
 | Option                           | Description                                                    |
-| -------------------------------- | -------------------------------------------------------------- |
+| -------------------------------- | -------------------------------------------------------------- | --- | ------------------- | ---------------------------------------- |
 | `--template-path`, `-t`          | Path to the CloudFormation template.                           |
 | `--stack-name`                   | Explicit CloudFormation stack name.                            |
 | `--parameters`, `-p`             | CloudFormation parameters as an object or parameter array.     |
 | `--destroy`                      | Destroy the selected stack.                                    |
 | `--lambda-format`                | Lambda bundle format: `esm` or `cjs`.                          |
 | `--lambda-runtime`               | Lambda runtime: `nodejs20.x`, `nodejs22.x`, or `nodejs24.x`.   |
-| `--lambda-source-maps`           | Ship a source map and set `NODE_OPTIONS=--enable-source-maps`. |
-| `--lambda-external`              | Modules excluded from the Lambda bundle.                       |
+| `--lambda-source-maps`           | Ship a source map and set `NODE_OPTIONS=--enable-source-maps`. |     | `--lambda-external` | Modules excluded from the Lambda bundle. |
 | `--lambda-entry-points-base-dir` | Base directory for Lambda handler entry points.                |
 | `--skip-deploy`                  | Skip deployment after config resolution.                       |
 | `--channel`                      | Report deploy outputs to a channel. Supported: `github-pr`.    |

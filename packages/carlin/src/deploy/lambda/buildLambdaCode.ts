@@ -6,6 +6,7 @@ import { typescriptConfig } from '@ttoss/config';
 import * as esbuild from 'esbuild';
 
 import { log } from '../../utils/log';
+import { checkLambdaCodeLoads } from './checkLambdaCodeLoads';
 
 const logPrefix = 'lambda';
 
@@ -14,6 +15,9 @@ const logPrefix = 'lambda';
  * CJS format. When building as ESM, it will split the code into multiple files,
  * which reduces the payload size when deploying the Lambda function. The file
  * extension of the output files will be `.mjs` for ESM and `.cjs` for CJS.
+ *
+ * The build ends by loading every entry point it emitted and throws if one
+ * fails, so code that crashes at initialization is never uploaded.
  */
 export const buildLambdaCode = async ({
   lambdaEntryPoints,
@@ -44,7 +48,7 @@ export const buildLambdaCode = async ({
     return path.resolve(process.cwd(), lambdaEntryPointsBaseDir, entryPoint);
   });
 
-  const { errors } = esbuild.buildSync({
+  const { errors, metafile } = esbuild.buildSync({
     banner: {
       js: '// Powered by carlin (https://ttoss.dev/docs/carlin/)',
     },
@@ -67,6 +71,7 @@ export const buildLambdaCode = async ({
     /**
      * https://esbuild.github.io/api/#minify
      */
+    metafile: true,
     minifySyntax: true,
     platform: 'node',
     /**
@@ -89,4 +94,16 @@ export const buildLambdaCode = async ({
   if (errors.length > 0) {
     throw errors;
   }
+
+  // Shared chunks (ESM splitting) carry no `entryPoint`: only the files the
+  // functions' handlers point at are listed.
+  const lambdaEntryOutputs = Object.entries(metafile.outputs)
+    .filter(([, output]) => {
+      return output.entryPoint !== undefined;
+    })
+    .map(([outputPath]) => {
+      return path.resolve(process.cwd(), outputPath);
+    });
+
+  checkLambdaCodeLoads({ lambdaEntryOutputs });
 };
