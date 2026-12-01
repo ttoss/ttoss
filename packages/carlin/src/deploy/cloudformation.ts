@@ -78,6 +78,7 @@ type DeployCloudFormationOptions = {
   lambdaImage?: boolean;
   lambdaExternal?: string[];
   lambdaFormat?: 'esm' | 'cjs';
+  lambdaLoadCheck?: boolean;
   lambdaOutdir?: string;
   lambdaSourceMaps?: boolean;
   parameters?: CloudFormationParameter[];
@@ -228,6 +229,7 @@ const deployCloudFormationLambdaCode = async ({
     lambdaEntryPointsBaseDir: cliOptions.lambdaEntryPointsBaseDir,
     lambdaFormat: cliOptions.lambdaFormat,
     lambdaImage: cliOptions.lambdaImage,
+    lambdaLoadCheck: cliOptions.lambdaLoadCheck,
     lambdaOutdir: cliOptions.lambdaOutdir,
     lambdaSourceMaps,
     stackName,

@@ -91,6 +91,12 @@ export const options = {
     describe: 'Lambda code format.',
     type: 'string',
   },
+  'lambda-load-check': {
+    default: false,
+    describe:
+      'Load each built Lambda entry point in a separate Node.js process before uploading it, and abort the deploy if one throws while loading.',
+    type: 'boolean',
+  },
   'lambda-outdir': {
     default: 'out',
     describe: 'Output directory for built Lambda code.',

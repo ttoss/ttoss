@@ -44,7 +44,7 @@ export const buildLambdaCode = async ({
     return path.resolve(process.cwd(), lambdaEntryPointsBaseDir, entryPoint);
   });
 
-  const { errors } = esbuild.buildSync({
+  const { errors, metafile } = esbuild.buildSync({
     banner: {
       js: '// Powered by carlin (https://ttoss.dev/docs/carlin/)',
     },
@@ -67,6 +67,7 @@ export const buildLambdaCode = async ({
     /**
      * https://esbuild.github.io/api/#minify
      */
+    metafile: true,
     minifySyntax: true,
     platform: 'node',
     /**
@@ -89,4 +90,16 @@ export const buildLambdaCode = async ({
   if (errors.length > 0) {
     throw errors;
   }
+
+  // Shared chunks (ESM splitting) carry no `entryPoint`: only the files the
+  // functions' handlers point at are listed.
+  const lambdaEntryOutputs = Object.entries(metafile.outputs)
+    .filter(([, output]) => {
+      return output.entryPoint !== undefined;
+    })
+    .map(([outputPath]) => {
+      return path.resolve(process.cwd(), outputPath);
+    });
+
+  return { lambdaEntryOutputs };
 };
