@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 0.8.0 (2026-12-03)
+
+### Features
+
+- **cloud-vpc:** optional NAT instance with an Elastic IP for private-subnet egress ([#1482](https://github.com/ttoss/ttoss/issues/1482)) ([14664d2](https://github.com/ttoss/ttoss/commit/14664d275598baa9eb7d7ab6986325cdd0a8a7e2))
+
 ## 0.7.2 (2026-11-16)
 
 **Note:** Version bump only for package @ttoss/cloud-vpc
