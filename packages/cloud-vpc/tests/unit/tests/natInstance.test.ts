@@ -1,0 +1,147 @@
+import { createVpcTemplate } from 'src/index';
+
+const cidrBlock = '10.3.0.0/18';
+
+const decodeUserData = (userData: { 'Fn::Base64': string }) => {
+  return userData['Fn::Base64'];
+};
+
+test('without natInstance, the template has no NAT resource and no default route on the private subnets', () => {
+  const template = createVpcTemplate({ cidrBlock });
+
+  expect(
+    Object.keys(template.Resources).filter((key) => {
+      return key.startsWith('Nat') || key === 'PrivateRoute';
+    })
+  ).toEqual([]);
+  expect(template.Outputs).not.toHaveProperty('NatPublicIp');
+});
+
+test('natInstance routes the private subnets to the internet through a t4g.nano behind an Elastic IP', () => {
+  const template = createVpcTemplate({ cidrBlock, natInstance: true });
+  const { Resources, Outputs } = template;
+
+  expect(Resources.NatInstance).toMatchObject({
+    Type: 'AWS::EC2::Instance',
+    Properties: {
+      ImageId:
+        '{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64}}',
+      InstanceType: 't4g.nano',
+      SubnetId: { Ref: 'PublicSubnet1' },
+      SecurityGroupIds: [{ Ref: 'NatSecurityGroup' }],
+      SourceDestCheck: false,
+    },
+  });
+
+  expect(Resources.PrivateRoute).toEqual({
+    Type: 'AWS::EC2::Route',
+    Properties: {
+      DestinationCidrBlock: '0.0.0.0/0',
+      InstanceId: { Ref: 'NatInstance' },
+      RouteTableId: { Ref: 'PrivateRouteTable' },
+    },
+  });
+
+  expect(Resources.NatEip).toMatchObject({
+    Type: 'AWS::EC2::EIP',
+    Properties: { Domain: 'vpc' },
+  });
+  expect(Resources.NatEipAssociation).toEqual({
+    Type: 'AWS::EC2::EIPAssociation',
+    Properties: {
+      AllocationId: { 'Fn::GetAtt': ['NatEip', 'AllocationId'] },
+      InstanceId: { Ref: 'NatInstance' },
+    },
+  });
+
+  expect(Outputs).toMatchObject({
+    NatPublicIp: { Value: { Ref: 'NatEip' } },
+    NatInstanceId: { Value: { Ref: 'NatInstance' } },
+  });
+});
+
+test('the Elastic IP is not tied to the instance, so replacing the instance keeps the address', () => {
+  const { Resources } = createVpcTemplate({ cidrBlock, natInstance: true });
+
+  expect(JSON.stringify(Resources.NatEip)).not.toContain('NatInstance');
+});
+
+test('the NAT instance accepts traffic only from the VPC', () => {
+  const { Resources } = createVpcTemplate({ cidrBlock, natInstance: true });
+
+  expect(Resources.NatSecurityGroup).toMatchObject({
+    Type: 'AWS::EC2::SecurityGroup',
+    Properties: {
+      VpcId: { Ref: 'Vpc' },
+      SecurityGroupIngress: [{ IpProtocol: '-1', CidrIp: cidrBlock }],
+    },
+  });
+});
+
+test('the user data turns on IP forwarding and masquerades outbound traffic', () => {
+  const { Resources } = createVpcTemplate({ cidrBlock, natInstance: true });
+
+  const userData = decodeUserData(Resources.NatInstance.Properties?.UserData);
+
+  expect(userData.startsWith('#!/bin/bash\n')).toBe(true);
+  expect(userData).toContain('net.ipv4.ip_forward = 1');
+  expect(userData).toContain('-j MASQUERADE');
+  expect(userData).toContain('service iptables save');
+});
+
+test('status check failures recover or reboot the instance', () => {
+  const { Resources } = createVpcTemplate({ cidrBlock, natInstance: true });
+
+  expect(Resources.NatInstanceRecoverAlarm).toMatchObject({
+    Type: 'AWS::CloudWatch::Alarm',
+    Properties: {
+      MetricName: 'StatusCheckFailed_System',
+      Dimensions: [{ Name: 'InstanceId', Value: { Ref: 'NatInstance' } }],
+      AlarmActions: [
+        { 'Fn::Sub': 'arn:aws:automate:${AWS::Region}:ec2:recover' },
+      ],
+    },
+  });
+  expect(Resources.NatInstanceRebootAlarm).toMatchObject({
+    Type: 'AWS::CloudWatch::Alarm',
+    Properties: {
+      MetricName: 'StatusCheckFailed_Instance',
+      AlarmActions: [
+        { 'Fn::Sub': 'arn:aws:automate:${AWS::Region}:ec2:reboot' },
+      ],
+    },
+  });
+});
+
+test.each([
+  ['t4g.micro', 'arm64'],
+  ['c7gn.medium', 'arm64'],
+  ['m6gd.large', 'arm64'],
+  ['t3.micro', 'x86_64'],
+  ['c5n.large', 'x86_64'],
+  ['g5.xlarge', 'x86_64'],
+  ['m7i-flex.large', 'x86_64'],
+])(
+  'instance type %s boots the %s Amazon Linux 2023 image',
+  (instanceType, architecture) => {
+    const { Resources } = createVpcTemplate({
+      cidrBlock,
+      natInstance: { instanceType },
+    });
+
+    expect(Resources.NatInstance.Properties).toMatchObject({
+      InstanceType: instanceType,
+      ImageId: `{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-${architecture}}}`,
+    });
+  }
+);
+
+test('natInstance without public subnets is refused', () => {
+  expect(() => {
+    return createVpcTemplate({
+      cidrBlock,
+      createPublicSubnets: false,
+      natInstance: true,
+    });
+  }).toThrow('natInstance needs createPublicSubnets');
+});
