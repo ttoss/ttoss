@@ -230,13 +230,181 @@ const getPublicOutputs = (): Outputs => {
   };
 };
 
+export type NatInstanceOptions = {
+  /**
+   * EC2 instance type of the NAT instance. Default is `t4g.nano`. A Graviton
+   * type (`t4g`, `c7g`, …) boots the arm64 Amazon Linux 2023 image; any other
+   * type boots the x86_64 one.
+   */
+  instanceType?: string;
+};
+
+const DEFAULT_NAT_INSTANCE_TYPE = 't4g.nano';
+
+const isGravitonInstanceType = (instanceType: string) => {
+  return /^[a-z]+\d+[a-z]*g[a-z]*\./.test(instanceType);
+};
+
+/**
+ * Turns Amazon Linux 2023 into a NAT router: IP forwarding on, outbound
+ * traffic masqueraded behind the instance's address. The steps follow AWS's
+ * NAT instance guide for AL2023; the interface name is read at boot because
+ * it differs between instance families (`ens5`, `eth0`).
+ */
+const NAT_INSTANCE_USER_DATA = [
+  '#!/bin/bash',
+  'set -euxo pipefail',
+  'dnf install -y iptables-services',
+  'systemctl enable --now iptables',
+  "echo 'net.ipv4.ip_forward = 1' > /etc/sysctl.d/90-nat.conf",
+  'sysctl --system',
+  "IFACE=$(ip route show default | awk '{print $5}' | head -n 1)",
+  'iptables -t nat -A POSTROUTING -o "$IFACE" -j MASQUERADE',
+  'iptables -F FORWARD',
+  'service iptables save',
+  '',
+].join('\n');
+
+const getStatusCheckAlarm = ({
+  metricName,
+  action,
+}: {
+  metricName: string;
+  action: 'recover' | 'reboot';
+}) => {
+  return {
+    Type: 'AWS::CloudWatch::Alarm',
+    Properties: {
+      AlarmDescription: `${action} the NAT instance when ${metricName} fails`,
+      Namespace: 'AWS/EC2',
+      MetricName: metricName,
+      Dimensions: [{ Name: 'InstanceId', Value: { Ref: 'NatInstance' } }],
+      Statistic: 'Maximum',
+      Period: 60,
+      EvaluationPeriods: action === 'recover' ? 2 : 3,
+      Threshold: 0,
+      ComparisonOperator: 'GreaterThanThreshold',
+      AlarmActions: [
+        { 'Fn::Sub': `arn:aws:automate:\${AWS::Region}:ec2:${action}` },
+      ],
+    },
+  };
+};
+
+const getNatInstanceResources = ({
+  cidrBlock,
+  natInstance,
+}: {
+  cidrBlock: string;
+  natInstance: NatInstanceOptions;
+}): Resources => {
+  const instanceType = natInstance.instanceType ?? DEFAULT_NAT_INSTANCE_TYPE;
+
+  const architecture = isGravitonInstanceType(instanceType)
+    ? 'arm64'
+    : 'x86_64';
+
+  return {
+    NatSecurityGroup: {
+      Type: 'AWS::EC2::SecurityGroup',
+      Properties: {
+        GroupDescription: 'NAT instance: accepts traffic from the VPC only',
+        VpcId: { Ref: 'Vpc' },
+        SecurityGroupIngress: [{ IpProtocol: '-1', CidrIp: cidrBlock }],
+        SecurityGroupEgress: [{ IpProtocol: '-1', CidrIp: '0.0.0.0/0' }],
+        Tags: getNameTags('${Project}-nat-sg'),
+      },
+    },
+    NatInstance: {
+      Type: 'AWS::EC2::Instance',
+      DependsOn: 'PublicRoute',
+      Properties: {
+        ImageId: `{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-${architecture}}}`,
+        InstanceType: instanceType,
+        SubnetId: { Ref: 'PublicSubnet1' },
+        SecurityGroupIds: [{ Ref: 'NatSecurityGroup' }],
+        /**
+         * A NAT instance forwards packets whose source or destination is
+         * not itself, which EC2 drops unless the check is off.
+         */
+        SourceDestCheck: false,
+        UserData: { 'Fn::Base64': NAT_INSTANCE_USER_DATA },
+        Tags: getNameTags('${Project}-nat'),
+      },
+    },
+    /**
+     * The address third parties allowlist. It is its own resource, attached
+     * through `NatEipAssociation`, so replacing the instance (a new AMI or
+     * instance type) keeps the same address.
+     */
+    NatEip: {
+      Type: 'AWS::EC2::EIP',
+      DependsOn: 'InternetGatewayAttachment',
+      Properties: {
+        Domain: 'vpc',
+        Tags: getNameTags('${Project}-nat-eip'),
+      },
+    },
+    NatEipAssociation: {
+      Type: 'AWS::EC2::EIPAssociation',
+      Properties: {
+        AllocationId: { 'Fn::GetAtt': ['NatEip', 'AllocationId'] },
+        InstanceId: { Ref: 'NatInstance' },
+      },
+    },
+    PrivateRoute: {
+      Type: 'AWS::EC2::Route',
+      Properties: {
+        DestinationCidrBlock: '0.0.0.0/0',
+        InstanceId: { Ref: 'NatInstance' },
+        RouteTableId: { Ref: PRIVATE_ROUTER_TABLE_LOGICAL_ID },
+      },
+    },
+    NatInstanceRecoverAlarm: getStatusCheckAlarm({
+      metricName: 'StatusCheckFailed_System',
+      action: 'recover',
+    }),
+    NatInstanceRebootAlarm: getStatusCheckAlarm({
+      metricName: 'StatusCheckFailed_Instance',
+      action: 'reboot',
+    }),
+  };
+};
+
+const getNatInstanceOutputs = (): Outputs => {
+  return {
+    NatInstanceId: {
+      Description: 'The NAT instance ID',
+      Value: { Ref: 'NatInstance' },
+    },
+    NatPublicIp: {
+      Description:
+        'The Elastic IP every request from the private subnets leaves from',
+      Value: { Ref: 'NatEip' },
+    },
+  };
+};
+
 export const createVpcTemplate = ({
   cidrBlock,
   createPublicSubnets = true,
+  natInstance,
 }: {
   cidrBlock: string;
   createPublicSubnets?: boolean;
+  /**
+   * Gives the private subnets internet egress through a NAT instance in the
+   * first public subnet, behind an Elastic IP: a fixed source address for
+   * third parties that allowlist IPs. `true` uses the defaults.
+   */
+  natInstance?: boolean | NatInstanceOptions;
 }) => {
+  if (natInstance && !createPublicSubnets) {
+    throw new Error(
+      'natInstance needs createPublicSubnets: the NAT instance runs in a public subnet.'
+    );
+  }
+
   const template: CloudFormationTemplate = {
     AWSTemplateFormatVersion: '2010-09-09',
     Description: 'VPC, Subnets, and Route Tables for the project.',
@@ -259,6 +427,21 @@ export const createVpcTemplate = ({
     template.Outputs = {
       ...template.Outputs,
       ...getPublicOutputs(),
+    };
+  }
+
+  if (natInstance) {
+    template.Resources = {
+      ...template.Resources,
+      ...getNatInstanceResources({
+        cidrBlock,
+        natInstance: natInstance === true ? {} : natInstance,
+      }),
+    };
+
+    template.Outputs = {
+      ...template.Outputs,
+      ...getNatInstanceOutputs(),
     };
   }
 
