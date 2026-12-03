@@ -250,18 +250,43 @@ const isGravitonInstanceType = (instanceType: string) => {
  * traffic masqueraded behind the instance's address. The steps follow AWS's
  * NAT instance guide for AL2023; the interface name is read at boot because
  * it differs between instance families (`ens5`, `eth0`).
+ *
+ * `dnf` needs more memory than a `t4g.nano` has (512 MiB): a sandbox boot
+ * had it OOM-killed loading the repository metadata. A temporary 1 GiB swap
+ * file covers the install and is removed after it; the NAT itself runs in the
+ * kernel and needs none. The install also retries: the Elastic IP
+ * association replaces the instance's public address while user data runs,
+ * which can cut a download in flight. Only this file's sysctl is applied
+ * (`sysctl --system` exits non-zero when any file in the image sets a key the
+ * kernel lacks, which would stop the script), and the rules are saved with
+ * `iptables-save`, not `service`. The script writes `NAT_INSTANCE_READY` or
+ * `NAT_INSTANCE_FAILED line <n>` to the console, readable with
+ * `aws ec2 get-console-output --latest`; the trap splits the failure marker
+ * so `set -x` echoing the trap line does not print it.
  */
 const NAT_INSTANCE_USER_DATA = [
   '#!/bin/bash',
   'set -euxo pipefail',
-  'dnf install -y iptables-services',
+  'trap \'echo "NAT_INSTANCE_""FAILED line $LINENO" > /dev/console\' ERR',
+  'dd if=/dev/zero of=/swapfile bs=1M count=1024',
+  'chmod 600 /swapfile',
+  'mkswap /swapfile',
+  'swapon /swapfile',
+  'for attempt in $(seq 1 20); do',
+  '  dnf install -y iptables-services && break',
+  '  sleep 15',
+  'done',
+  'rpm -q iptables-services',
+  'swapoff /swapfile',
+  'rm -f /swapfile',
   'systemctl enable --now iptables',
   "echo 'net.ipv4.ip_forward = 1' > /etc/sysctl.d/90-nat.conf",
-  'sysctl --system',
+  'sysctl -p /etc/sysctl.d/90-nat.conf',
   "IFACE=$(ip route show default | awk '{print $5}' | head -n 1)",
   'iptables -t nat -A POSTROUTING -o "$IFACE" -j MASQUERADE',
   'iptables -F FORWARD',
-  'service iptables save',
+  'iptables-save > /etc/sysconfig/iptables',
+  'echo NAT_INSTANCE_READY > /dev/console',
   '',
 ].join('\n');
 
