@@ -86,7 +86,22 @@ test('the user data turns on IP forwarding and masquerades outbound traffic', ()
   expect(userData.startsWith('#!/bin/bash\n')).toBe(true);
   expect(userData).toContain('net.ipv4.ip_forward = 1');
   expect(userData).toContain('-j MASQUERADE');
-  expect(userData).toContain('service iptables save');
+  expect(userData).toContain('iptables-save > /etc/sysconfig/iptables');
+});
+
+test('the user data retries the package install and reports its outcome on the console', () => {
+  const { Resources } = createVpcTemplate({ cidrBlock, natInstance: true });
+
+  const userData = decodeUserData(Resources.NatInstance.Properties?.UserData);
+
+  expect(userData).toMatch(
+    /for attempt in .*\n {2}dnf install -y iptables-services && break/
+  );
+  expect(userData).toContain('rpm -q iptables-services');
+  expect(userData).toContain('NAT_INSTANCE_FAILED');
+  expect(
+    userData.trimEnd().endsWith('echo NAT_INSTANCE_READY > /dev/console')
+  ).toBe(true);
 });
 
 test('status check failures recover or reboot the instance', () => {
