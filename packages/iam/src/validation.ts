@@ -1,6 +1,7 @@
 import { isActionShape, type PermissionCatalog } from './catalog';
 import type { Conditions } from './conditions';
 import type { ResourceNames } from './resourceNames';
+import { pathSegmentError } from './rowPattern';
 import {
   type ConditionOperator,
   type Effect,
@@ -179,6 +180,9 @@ const createFieldValidators = (context: Context) => {
     if (typeof res !== 'string' || names.patternError(res) !== null) {
       return [`${prefix}.resource: "${res}" is invalid — must be ${args.form}`];
     }
+    const pathError = pathSegmentError({ names, pattern: res });
+    if (pathError !== null)
+      return [`${prefix}.resource: "${res}": ${pathError}`];
     if (resourceTypes === null) return [];
     // An unknown type matches nothing, so a typo would silently void a Deny.
     return names

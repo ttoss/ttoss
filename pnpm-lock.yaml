@@ -1744,6 +1744,33 @@ importers:
         specifier: ^0.23.1
         version: 0.23.1(oxc-resolver@11.21.2)(tsx@4.23.15)(typescript@6.0.3)
 
+  packages/iam-postgresdb:
+    devDependencies:
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+      '@ttoss/config':
+        specifier: workspace:^
+        version: link:../config
+      '@ttoss/iam':
+        specifier: workspace:^
+        version: link:../iam
+      '@ttoss/postgresdb':
+        specifier: workspace:^
+        version: link:../postgresdb
+      '@types/jest':
+        specifier: ^30.0.0
+        version: 30.0.0
+      jest:
+        specifier: ^30.5.2
+        version: 30.5.2(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@swc/core@1.16.18(@swc/helpers@0.5.23))(@types/node@24.19.2)(typescript@6.0.3))
+      sequelize:
+        specifier: ^6.37.8
+        version: 6.37.8(pg@8.23.1)
+      tsdown:
+        specifier: ^0.23.1
+        version: 0.23.1(oxc-resolver@11.21.2)(tsx@4.23.15)(typescript@6.0.3)
+
   packages/ids:
     devDependencies:
       '@ttoss/config':
@@ -32236,7 +32263,7 @@ snapshots:
 
   proper-lockfile@4.1.2:
     dependencies:
-      graceful-fs: 4.2.11
+      graceful-fs: 4.2.12
       retry: 0.12.0
       signal-exit: 3.0.7
 
@@ -33230,7 +33257,7 @@ snapshots:
       moment-timezone: 0.5.48
       pg-connection-string: 2.14.1
       retry-as-promised: 7.1.1
-      semver: 7.8.5
+      semver: 7.8.6
       sequelize-pool: 7.1.0
       toposort-class: 1.0.1
       uuid: 8.3.2
