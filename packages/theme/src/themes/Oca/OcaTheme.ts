@@ -193,7 +193,6 @@ export const OcaTheme: Theme = createTheme(
     layout: {
       container: {
         maxWidth: ['100%', '1200px'],
-        minWidth: ['100%', '1200px'],
       },
     },
 
