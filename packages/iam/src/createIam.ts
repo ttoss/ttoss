@@ -4,7 +4,7 @@ import { createRowFilterCompiler } from './compileRowFilter';
 import { createConditions } from './conditions';
 import { createEvaluator } from './evaluation';
 import { createResourceNames } from './resourceNames';
-import { createPolicyValidator } from './validation';
+import { createPolicyValidator, type ResourceTypes } from './validation';
 
 export type IamConfig = {
   /** What every resource name starts with, such as `srn:`. */
@@ -17,8 +17,11 @@ export type IamConfig = {
   variables?: readonly string[];
   /** Every action the deployment enforces. */
   modules: readonly CatalogModule[];
-  /** When present, a policy pattern naming another type is refused. */
-  resourceTypes?: readonly string[];
+  /**
+   * When present, a policy pattern naming another type is refused; a
+   * predicate reads a registry that changes at runtime.
+   */
+  resourceTypes?: ResourceTypes;
   /** When present, a `denial.code` outside it is refused. */
   denialCodes?: readonly string[];
 };

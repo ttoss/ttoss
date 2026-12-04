@@ -265,6 +265,25 @@ describe('validatePolicyDocument', () => {
     ).toEqual([expect.stringContaining('"1" is invalid')]);
   });
 
+  test('reads resource types from a lookup at each validation', () => {
+    const registered = new Set(['project']);
+    const live = createIam({
+      prefix: 'srn:',
+      modules: [],
+      resourceTypes: (type) => {
+        return registered.has(type);
+      },
+    });
+    const document = {
+      statement: [
+        { effect: 'Deny', action: ['*'], resource: ['srn:project/p/widget/*'] },
+      ],
+    };
+    expect(live.validatePolicyDocument(document).valid).toBe(false);
+    registered.add('widget');
+    expect(live.validatePolicyDocument(document).valid).toBe(true);
+  });
+
   test('without resource types or denial codes, any type and code pass', () => {
     const open = createIam({ prefix: 'srn:', modules: [] });
     expect(

@@ -27,10 +27,27 @@ export type PolicyValidatorConfig = {
   names: ResourceNames;
   conditions: Conditions;
   catalog: PermissionCatalog;
-  /** When present, a pattern naming another type is refused. */
-  resourceTypes?: readonly string[];
+  /**
+   * When present, a pattern naming another type is refused. A predicate reads
+   * a registry that changes at runtime.
+   */
+  resourceTypes?: ResourceTypes;
   /** When present, a `denial.code` outside it is refused. */
   denialCodes?: readonly string[];
+};
+
+/** The resource types a policy may name: a list, or a lookup into a registry. */
+export type ResourceTypes = readonly string[] | ((type: string) => boolean);
+
+const typeLookup = (
+  types: ResourceTypes | undefined
+): ((type: string) => boolean) | null => {
+  if (types === undefined) return null;
+  if (typeof types === 'function') return types;
+  const known = new Set(types);
+  return (type) => {
+    return known.has(type);
+  };
 };
 
 type Errors = string[];
@@ -141,13 +158,13 @@ type Context = {
   names: ResourceNames;
   conditions: Conditions;
   catalog: PermissionCatalog;
-  resourceTypes: ReadonlySet<string> | null;
+  isResourceType: ((type: string) => boolean) | null;
   denialCodes: ReadonlySet<string> | null;
 };
 
 /** Actions and resource patterns. */
 const createFieldValidators = (context: Context) => {
-  const { names, catalog, resourceTypes } = context;
+  const { names, catalog, isResourceType } = context;
 
   const validateAction = (args: {
     action: unknown;
@@ -183,12 +200,12 @@ const createFieldValidators = (context: Context) => {
     const pathError = pathSegmentError({ names, pattern: res });
     if (pathError !== null)
       return [`${prefix}.resource: "${res}": ${pathError}`];
-    if (resourceTypes === null) return [];
+    if (isResourceType === null) return [];
     // An unknown type matches nothing, so a typo would silently void a Deny.
     return names
       .patternTypes(res)
       .filter((type) => {
-        return !resourceTypes.has(type);
+        return !isResourceType(type);
       })
       .map((type) => {
         return `${prefix}.resource: "${res}" names type '${type}', which is not a resource type`;
@@ -341,8 +358,7 @@ export const createPolicyValidator = (config: PolicyValidatorConfig) => {
     names: config.names,
     conditions: config.conditions,
     catalog: config.catalog,
-    resourceTypes:
-      config.resourceTypes === undefined ? null : new Set(config.resourceTypes),
+    isResourceType: typeLookup(config.resourceTypes),
     denialCodes:
       config.denialCodes === undefined ? null : new Set(config.denialCodes),
   };
