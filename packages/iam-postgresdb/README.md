@@ -1,12 +1,12 @@
 # @ttoss/iam-postgresdb
 
-Compiles [`@ttoss/iam`](../iam) policies into a Sequelize `where`, so a list
+Compiles [`@ttoss/iam`](https://ttoss.dev/docs/modules/packages/iam) policies into a Sequelize `where`, so a list
 query returns exactly the rows the policies allow an action on.
 
 ## Installation
 
 ```bash
-pnpm add @ttoss/iam @ttoss/iam-postgresdb @ttoss/postgresdb sequelize
+pnpm add @ttoss/iam @ttoss/iam-postgresdb sequelize
 ```
 
 ## Usage

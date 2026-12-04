@@ -82,5 +82,6 @@ export {
   carriesDenial,
   createPolicyValidator,
   type PolicyValidatorConfig,
+  type ResourceTypes,
   type ValidationResult,
 } from './validation';

@@ -1755,9 +1755,6 @@ importers:
       '@ttoss/iam':
         specifier: workspace:^
         version: link:../iam
-      '@ttoss/postgresdb':
-        specifier: workspace:^
-        version: link:../postgresdb
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0

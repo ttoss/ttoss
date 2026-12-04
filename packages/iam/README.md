@@ -77,7 +77,8 @@ result.document; // PolicyDocument
 Validation refuses unknown actions, malformed patterns, types outside
 `resourceTypes`, condition keys nothing supplies, undeclared variables and
 denial codes outside `denialCodes`. Each of these would otherwise make a
-`Deny` silently never match.
+`Deny` silently never match. `resourceTypes` may also be a predicate,
+`(type) => boolean`, for types registered at runtime.
 
 ### Decide a check
 
