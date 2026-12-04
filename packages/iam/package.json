@@ -1,6 +1,6 @@
 {
   "name": "@ttoss/iam",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Policy-based access control: resource names, permission catalogs, policy validation and evaluation",
   "keywords": [
     "authorization",

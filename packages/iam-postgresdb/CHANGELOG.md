@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.2.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fiam-postgresdb%400.1.0...%40ttoss%2Fiam-postgresdb%400.2.0) (2026-12-04)
+
+### Features
+
+- **iam:** resource-type lookup; iam-postgresdb drops the postgresdb peer ([#1487](https://github.com/ttoss/ttoss/issues/1487)) ([d0598d7](https://github.com/ttoss/ttoss/commit/d0598d73fa2893932d5f9320c9ae0c91ca179eba))
+
 # 0.1.0 (2026-12-04)
 
 ### Features
