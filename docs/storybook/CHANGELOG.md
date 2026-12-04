@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [11.6.2](https://github.com/ttoss/ttoss/compare/%40docs%2Fstorybook%4011.6.1...%40docs%2Fstorybook%4011.6.2) (2026-12-04)
+
+**Note:** Version bump only for package @docs/storybook
+
 ## [11.6.1](https://github.com/ttoss/ttoss/compare/%40docs%2Fstorybook%4011.6.0...%40docs%2Fstorybook%4011.6.1) (2026-11-30)
 
 **Note:** Version bump only for package @docs/storybook

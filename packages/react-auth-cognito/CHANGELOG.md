@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.2.1](https://github.com/ttoss/ttoss/compare/%40ttoss%2Freact-auth-cognito%405.2.0...%40ttoss%2Freact-auth-cognito%405.2.1) (2026-12-04)
+
+**Note:** Version bump only for package @ttoss/react-auth-cognito
+
 # 5.2.0 (2026-12-01)
 
 ### Features
