@@ -1,5 +1,6 @@
 import { createRefusals } from './authorizer';
 import { type CatalogModule, createPermissionCatalog } from './catalog';
+import { createRowFilterCompiler } from './compileRowFilter';
 import { createConditions } from './conditions';
 import { createEvaluator } from './evaluation';
 import { createResourceNames } from './resourceNames';
@@ -44,6 +45,11 @@ export const createIam = (config: IamConfig) => {
   });
   const evaluator = createEvaluator({ names, conditions });
   const { findRefusal, policyGroupsAllow } = createRefusals({ evaluator });
+  const { compileRowFilter } = createRowFilterCompiler({
+    names,
+    conditions,
+    evaluator,
+  });
 
   return {
     names,
@@ -54,5 +60,6 @@ export const createIam = (config: IamConfig) => {
     decideOnChain: evaluator.decideOnChain,
     findRefusal,
     policyGroupsAllow,
+    compileRowFilter,
   };
 };

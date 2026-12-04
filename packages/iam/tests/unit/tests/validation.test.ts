@@ -104,6 +104,11 @@ describe('validatePolicyDocument', () => {
       'must be * or srn:<type>/<id>',
     ],
     [
+      'a path segment that names no path',
+      { effect: 'Deny', action: ['*'], resource: ['srn:project/p/path/%41'] },
+      "spells '%41'",
+    ],
+    [
       'an unknown type',
       { effect: 'Deny', action: ['*'], resource: ['srn:project/p/memory/*'] },
       "names type 'memory'",

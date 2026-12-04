@@ -13,6 +13,7 @@ export {
   isActionShape,
   type PermissionCatalog,
 } from './catalog';
+export { createRowFilterCompiler, type ListedRows } from './compileRowFilter';
 export {
   type Conditions,
   type ConditionsConfig,
@@ -46,6 +47,24 @@ export {
   type SegmentKind,
   splitPatternSegment,
 } from './resourceNames';
+export {
+  ALL,
+  and,
+  type FilteredRow,
+  matchesRow,
+  NONE,
+  not,
+  or,
+  type RowFilter,
+  type TagSource,
+} from './rowFilter';
+export {
+  matchRows,
+  pathSegmentError,
+  type RowFragment,
+  type RowMatch,
+  type RowScope,
+} from './rowPattern';
 export {
   type Condition,
   type ConditionOperator,

@@ -136,6 +136,43 @@ authorizer.refusedBy({
 }); // { principal, denial } | undefined
 ```
 
+### List the rows a policy allows
+
+`compileRowFilter` turns policy sets into a store-independent `RowFilter` for
+one listed type: a row passes exactly when `decideOnChain` allows the action on
+that row. `matchesRow` reads a filter in memory; `@ttoss/iam-postgresdb`
+renders it as a Sequelize `where`.
+
+```ts
+import { matchesRow } from '@ttoss/iam';
+
+const filter = iam.compileRowFilter({
+  policies: [userPolicies],
+  action: 'files:GetFile',
+  list: {
+    root: { type: 'project', id: 'prj_1' },
+    resourceType: 'file',
+    hasPath: true,
+    rowTagged: true,
+  },
+});
+
+matchesRow({ filter, row: { id: 'fil_1', path: '/docs/a.md', tags: {} } });
+```
+
+| `list` field   | Meaning                                                          |
+| -------------- | ---------------------------------------------------------------- |
+| `root`         | The node every row sits under                                    |
+| `resourceType` | The listed type                                                  |
+| `parent`       | `{ type, id?, tags? }`: one parent, or every parent without `id` |
+| `hasPath`      | Rows carry a path alias under `root`                             |
+| `rowTagged`    | Rows carry their own tag bag                                     |
+| `parentTagged` | The parent type carries a tag bag                                |
+| `links`        | The live links of `root`                                         |
+
+A filter is `all`, `none`, `and`, `or`, `not`, or a leaf over a row's `id`,
+`parentId` (glob), `path` (regex) or tags (`tagEquals`, `tagLike`).
+
 ### Resource names
 
 `iam.names` (or `createResourceNames({ prefix })` on its own) builds, parses
