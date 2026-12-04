@@ -1,5 +1,5 @@
 import { createIam } from '@ttoss/iam';
-import { Op } from '@ttoss/postgresdb';
+import { Op } from 'sequelize';
 import {
   columnRef,
   compilePolicyWhere,

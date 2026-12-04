@@ -6,7 +6,7 @@ query returns exactly the rows the policies allow an action on.
 ## Installation
 
 ```bash
-pnpm add @ttoss/iam @ttoss/iam-postgresdb @ttoss/postgresdb sequelize
+pnpm add @ttoss/iam @ttoss/iam-postgresdb sequelize
 ```
 
 ## Usage

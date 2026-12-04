@@ -9,6 +9,4 @@ export default jestUnitConfig({
       functions: 99.9,
     },
   },
-  // pgvector ships ESM only.
-  transformIgnorePatterns: ['/node_modules/(?!(\\.pnpm/)?pgvector)'],
 });

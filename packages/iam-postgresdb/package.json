@@ -34,7 +34,6 @@
     "@testcontainers/postgresql": "^12.2.1",
     "@ttoss/config": "workspace:^",
     "@ttoss/iam": "workspace:^",
-    "@ttoss/postgresdb": "workspace:^",
     "@types/jest": "^30.0.0",
     "jest": "^30.5.2",
     "sequelize": "^6.37.8",
@@ -42,7 +41,6 @@
   },
   "peerDependencies": {
     "@ttoss/iam": "workspace:^",
-    "@ttoss/postgresdb": "workspace:^",
     "sequelize": "^6.37.8"
   },
   "publishConfig": {

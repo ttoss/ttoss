@@ -1,6 +1,5 @@
 import type { RowFilter, TagSource } from '@ttoss/iam';
-import { Op, Sequelize } from '@ttoss/postgresdb';
-import type { WhereOptions } from 'sequelize';
+import { Op, Sequelize, type WhereOptions } from 'sequelize';
 
 /**
  * A column of the listed rows. `alias` is its table's alias in the query: an
