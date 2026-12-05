@@ -3,18 +3,14 @@ import type { Conditions } from './conditions';
 import type { ResourceNames } from './resourceNames';
 import { pathSegmentError } from './rowPattern';
 import {
-  type ConditionOperator,
+  CONDITION_OPERATORS,
   type Effect,
+  isConditionOperator,
   isPlainObject,
   type PolicyDocument,
 } from './types';
 
 const VALID_EFFECTS: Effect[] = ['Allow', 'Deny'];
-const VALID_OPERATORS: ConditionOperator[] = [
-  'StringEquals',
-  'StringNotEquals',
-  'StringLike',
-];
 const DENIAL_KEYS = new Set(['code', 'message', 'meta']);
 const META_KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
 /** What every denial's `meta` carries; a statement never sets them. */
@@ -298,9 +294,9 @@ const createConditionValidators = (context: Context) => {
       return;
     }
     for (const [op, block] of Object.entries(condition)) {
-      if (!VALID_OPERATORS.includes(op as ConditionOperator)) {
+      if (!isConditionOperator(op)) {
         errors.push(
-          `${prefix}.condition: "${op}" is not a valid operator — must be one of ${VALID_OPERATORS.join(', ')}`
+          `${prefix}.condition: "${op}" is not a valid operator — must be one of ${CONDITION_OPERATORS.join(', ')}`
         );
       } else {
         validateConditionBlock({ block, op, prefix, errors });

@@ -1,10 +1,11 @@
 import { matchGlob } from './glob';
-import type {
-  Condition,
-  ConditionOperator,
-  Effect,
-  PolicyDocument,
-  PolicySets,
+import {
+  type Condition,
+  type ConditionOperator,
+  type Effect,
+  isConditionOperator,
+  type PolicyDocument,
+  type PolicySets,
 } from './types';
 
 const NAMESPACE = /^[a-z][a-z0-9]*$/;
@@ -24,9 +25,14 @@ const compare = (args: {
   actual: string | undefined;
   expected: string;
 }): boolean => {
-  if (args.op === 'StringEquals') return args.actual === args.expected;
-  if (args.op === 'StringNotEquals') return args.actual !== args.expected;
-  return matchGlob({ pattern: args.expected, value: args.actual ?? '' });
+  switch (args.op) {
+    case 'StringEquals':
+      return args.actual === args.expected;
+    case 'StringNotEquals':
+      return args.actual !== args.expected;
+    case 'StringLike':
+      return matchGlob({ pattern: args.expected, value: args.actual ?? '' });
+  }
 };
 
 /**
@@ -182,10 +188,8 @@ const evaluate = (args: {
   isActionConditionKey: (key: string) => boolean;
 }): boolean => {
   const { condition, context } = args;
-  const blocks = Object.entries(condition) as [
-    ConditionOperator,
-    Record<string, string> | undefined,
-  ][];
+  const blocks: [string, Record<string, string> | undefined][] =
+    Object.entries(condition);
   // An action key the check does not carry fails closed under either effect.
   const namesAbsentActionKey = blocks.some(([, block]) => {
     return Object.keys(block ?? {}).some((key) => {
@@ -195,8 +199,8 @@ const evaluate = (args: {
   if (namesAbsentActionKey) return unsuppliedKeyHolds({ effect: args.effect });
   return blocks.every(([op, block]) => {
     return Object.entries(block ?? {}).every(([key, expected]) => {
-      // A variable nothing bound has no value to compare under any operator.
-      if (hasUnboundVariable(expected)) {
+      // An operator nothing knows, like an unbound variable, has no comparison.
+      if (!isConditionOperator(op) || hasUnboundVariable(expected)) {
         return unsuppliedKeyHolds({ effect: args.effect });
       }
       return compare({ op, actual: context[key], expected });

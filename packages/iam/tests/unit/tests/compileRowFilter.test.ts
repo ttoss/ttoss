@@ -156,6 +156,10 @@ const CONDITIONS: (Condition | undefined)[] = [
     StringEquals: { 'iam:ResourceTag/team': 'red' },
     StringNotEquals: { 'iam:ResourceType': 'agent' },
   },
+  // An operator nothing knows, which a caller skipping validation can store.
+  Object.fromEntries([['NumericEquals', { 'iam:ResourceTag/team': 're*' }]]),
+  Object.fromEntries([['NumericEquals', { 'iam:ResourceTag/team': 'blue' }]]),
+  Object.fromEntries([['NumericEquals', { 'iam:ResourceType': 'file' }]]),
 ];
 
 const OWNERS: PolicyOwner[] = [

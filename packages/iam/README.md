@@ -28,11 +28,12 @@ pnpm add @ttoss/iam
   matches and wins. Nothing allows by default.
 - A `Deny` may carry a `denial` (`{ code, message, meta? }`) that is returned
   with the refusal.
-- Conditions use `StringEquals`, `StringNotEquals` and `StringLike` over
-  platform keys (`iam:ResourceType`, `iam:ResourceTag/<tag>`,
-  `iam:RequestTag/<tag>`) and the action keys the catalog declares. A key or
-  variable the check does not supply makes an `Allow` grant nothing and a
-  `Deny` apply.
+- Conditions use the operators in `CONDITION_OPERATORS` (`StringEquals`,
+  `StringNotEquals`, `StringLike`) over platform keys (`iam:ResourceType`,
+  `iam:ResourceTag/<tag>`, `iam:RequestTag/<tag>`) and the action keys the
+  catalog declares. A key or variable the check does not supply, or an
+  operator outside that list, makes an `Allow` grant nothing and a `Deny`
+  apply, in a check and in a listed row alike.
 
 ## Usage
 

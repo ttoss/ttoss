@@ -303,6 +303,8 @@ const CONDITIONS: (Condition | undefined)[] = [
   { StringLike: { 'iam:ResourceTag/team': '*' } },
   { StringEquals: { 'iam:ResourceType': 'file' } },
   { StringEquals: { 'iam:ResourceTag/owner': '${iam:ActorId}' } },
+  // An operator nothing knows, which a caller skipping validation can store.
+  Object.fromEntries([['NumericEquals', { 'iam:ResourceTag/team': 'r*' }]]),
 ];
 
 const LISTS: { title: string; list: ListedRows }[] = [

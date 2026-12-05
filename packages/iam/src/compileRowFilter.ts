@@ -16,11 +16,11 @@ import {
   type TagSource,
 } from './rowFilter';
 import { matchRows, type RowFragment, type RowScope } from './rowPattern';
-import type {
-  Condition,
-  ConditionOperator,
-  PolicySets,
-  Statement,
+import {
+  type Condition,
+  isConditionOperator,
+  type PolicySets,
+  type Statement,
 } from './types';
 
 export type ListedRows = {
@@ -111,11 +111,13 @@ const resourceFilter = (args: {
   );
 };
 
-type Entry = { op: ConditionOperator; key: string; expected: string };
+type Entry = { op: string; key: string; expected: string };
 
 const entriesOf = (condition: Condition): Entry[] => {
-  return (Object.keys(condition) as ConditionOperator[]).flatMap((op) => {
-    return Object.entries(condition[op] ?? {}).map(([key, expected]) => {
+  const blocks: [string, Record<string, string> | undefined][] =
+    Object.entries(condition);
+  return blocks.flatMap(([op, block]) => {
+    return Object.entries(block ?? {}).map(([key, expected]) => {
       return { op, key, expected };
     });
   });
@@ -132,8 +134,13 @@ const tagFilter = (args: {
   const { op, key, expected } = args.entry;
   const single = { [op]: { [key]: expected } };
   const tag = key.slice(conditions.resourceTagKeyPrefix.length);
-  if (typeof args.pass !== 'string' || expected.includes('${')) {
-    // A shared bag, or a variable nothing bound: no row changes the answer.
+  if (
+    !isConditionOperator(op) ||
+    typeof args.pass !== 'string' ||
+    expected.includes('${')
+  ) {
+    // A shared bag, a variable nothing bound or an operator nothing knows: no
+    // row changes the answer.
     const bag = typeof args.pass === 'string' ? {} : args.pass;
     const context = Object.fromEntries(
       Object.entries(bag).map(([name, value]) => {
@@ -157,7 +164,7 @@ const tagFilter = (args: {
     key: tag,
     value: expected,
   };
-  return op === 'StringEquals' ? equals : not(equals);
+  return op === 'StringNotEquals' ? not(equals) : equals;
 };
 
 /** The rows a statement's condition holds for in one pass. */
