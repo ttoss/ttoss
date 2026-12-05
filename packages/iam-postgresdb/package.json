@@ -1,6 +1,6 @@
 {
   "name": "@ttoss/iam-postgresdb",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Compiles @ttoss/iam policies into Sequelize where clauses for PostgreSQL list queries",
   "keywords": [
     "authorization",
