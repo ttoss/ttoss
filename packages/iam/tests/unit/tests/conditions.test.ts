@@ -95,6 +95,18 @@ describe('evaluateCondition', () => {
     ).toBe(false);
   });
 
+  test('an operator it does not know grants nothing and denies', () => {
+    const condition: Condition = Object.fromEntries([
+      ['NumericEquals', { 'iam:ResourceTag/team': 're*' }],
+    ]);
+    expect(
+      conditions.evaluateCondition({ condition, context, effect: 'Allow' })
+    ).toBe(false);
+    expect(
+      conditions.evaluateCondition({ condition, context, effect: 'Deny' })
+    ).toBe(true);
+  });
+
   test('an unbound variable grants nothing and denies', () => {
     const condition = {
       StringEquals: { 'iam:ResourceTag/owner': '${iam:ActorId}' },

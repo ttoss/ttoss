@@ -67,8 +67,10 @@ export {
 } from './rowPattern';
 export {
   type Condition,
+  CONDITION_OPERATORS,
   type ConditionOperator,
   type Effect,
+  isConditionOperator,
   ownedBy,
   type OwnedPolicy,
   type PolicyDecision,

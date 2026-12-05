@@ -1,7 +1,19 @@
 export type Effect = 'Allow' | 'Deny';
 
-export type ConditionOperator =
-  'StringEquals' | 'StringNotEquals' | 'StringLike';
+/** Every operator a condition may name; a policy naming another is refused. */
+export const CONDITION_OPERATORS = [
+  'StringEquals',
+  'StringNotEquals',
+  'StringLike',
+] as const;
+
+export type ConditionOperator = (typeof CONDITION_OPERATORS)[number];
+
+export const isConditionOperator = (op: string): op is ConditionOperator => {
+  return CONDITION_OPERATORS.some((known) => {
+    return known === op;
+  });
+};
 
 export type Condition = {
   [operator in ConditionOperator]?: Record<string, string>;
