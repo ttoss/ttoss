@@ -318,6 +318,26 @@ Order is yours to choose at the call site, and it matters: a function rewriting
 `/docs/guide` to `/docs/guide.md` has to run before the index appending, which
 would otherwise turn the URI into `/docs/guide/index.html` first.
 
+CloudFront requires a module import, such as
+[`import cf from 'cloudfront'`](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/functions-custom-methods.html),
+on the first line of the function. carlin moves every line of your file that
+starts with `import ` above the injected helpers, in the order you wrote them,
+so a function can import a module and still call the helpers:
+
+```javascript
+import cf from 'cloudfront';
+
+function handler(event) {
+  var request = event.request;
+
+  if (request.uri.startsWith('/engine')) {
+    cf.updateRequestOrigin({ domainName: 'engine-bucket.s3.amazonaws.com' });
+  }
+
+  return appendIndexHtml(request);
+}
+```
+
 The rewritten URI is what CloudFront looks up in the cache, so each branch gets
 its own cache entry with no cache policy change. Pair the example above with
 `responseHeaders: { vary: 'accept' }` so caches downstream key on the header the
@@ -327,7 +347,7 @@ function reads.
 
 **Constraints**: CloudFront runs the code on the `cloudfront-js-2.0` runtime,
 with no network, filesystem, timers or dynamic evaluation, and no access to the
-request body. The composed function — your code plus the injected helpers — must
+request body. The composed function — your code, its imports included, plus the injected helpers — must
 stay under 10 KB, which carlin checks before deploying.
 
 ### --access-logs-retention-days

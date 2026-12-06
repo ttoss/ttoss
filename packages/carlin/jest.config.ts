@@ -7,8 +7,8 @@ const config = jestConfig({
   coverageThreshold: {
     global: {
       statements: 85.0,
-      branches: 77.0,
-      lines: 84.95,
+      branches: 77.05,
+      lines: 85.0,
       functions: 85.75,
     },
   },
