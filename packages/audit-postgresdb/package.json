@@ -1,6 +1,6 @@
 {
   "name": "@ttoss/audit-postgresdb",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Postgres sink for @ttoss/audit: partitioned, append-only, transactional",
   "keywords": [
     "audit",

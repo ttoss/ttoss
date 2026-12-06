@@ -1,6 +1,6 @@
 {
   "name": "@ttoss/http-server-audit",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Audit middleware for @ttoss/http-server: no response leaves before its entry is stored",
   "keywords": [
     "audit",
