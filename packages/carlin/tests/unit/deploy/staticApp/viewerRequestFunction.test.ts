@@ -70,6 +70,53 @@ describe('getViewerRequestFunctionCode', () => {
     expect(code.match(/function\s+handler\s*\(/g)).toHaveLength(1);
   });
 
+  /**
+   * CloudFront requires a module import, such as `import cf from 'cloudfront'`,
+   * on the first line of the function, so the app's imports go above the
+   * injected helpers.
+   */
+  test('should emit the app import lines before the injected helpers', () => {
+    const imports = [
+      "import cf from 'cloudfront';",
+      "import crypto from 'crypto';",
+    ];
+
+    const appCode = `${imports[0]}\n${imports[1]}\n\n${HANDLER}`;
+
+    const code = getViewerRequestFunctionCode({ code: appCode });
+
+    expect(code).toEqual(
+      `${imports.join('\n')}\n\n${INJECTED_HELPERS}\n\n${HANDLER}\n`
+    );
+    expect(code.split('\n')[0]).toEqual(imports[0]);
+    expect(code.match(/^import /gm)).toHaveLength(2);
+  });
+
+  test('should count the lifted import lines against the size limit', () => {
+    const importLine = "import cf from 'cloudfront';";
+
+    /**
+     * A body whose composed source, helpers included, is exactly the limit.
+     */
+    const bodySize =
+      MAX_FUNCTION_SIZE_BYTES - Buffer.byteLength(`${INJECTED_HELPERS}\n\n\n`);
+
+    const body = `${'/*'.padEnd(bodySize - HANDLER.length - 3, '-')}*/\n${HANDLER}`;
+
+    expect(
+      Buffer.byteLength(getViewerRequestFunctionCode({ code: body }))
+    ).toEqual(MAX_FUNCTION_SIZE_BYTES);
+
+    /**
+     * The import line moves above the helpers but still counts.
+     */
+    return expect(() => {
+      return getViewerRequestFunctionCode({
+        code: `${importLine}\n${body}`,
+      });
+    }).toThrow('count against this budget');
+  });
+
   test('should throw when the app code is empty', () => {
     return expect(() => {
       return getViewerRequestFunctionCode({ code: '  \n ' });

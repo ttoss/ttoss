@@ -125,6 +125,11 @@ const INJECTED_HELPERS = [
 const HANDLER_DECLARATION_REGEX = /function\s+handler\s*\(/;
 
 /**
+ * An import line of the app code, lifted above the injected helpers.
+ */
+const IMPORT_LINE_REGEX = /^import [^\n]*$/gm;
+
+/**
  * Reads the file the `viewerRequestFunctionCode` option points to.
  */
 export const readViewerRequestFunctionCode = ({
@@ -164,7 +169,20 @@ export const getViewerRequestFunctionCode = ({
     );
   }
 
-  const functionCode = `${INJECTED_HELPERS}\n\n${code.trim()}\n`;
+  /**
+   * CloudFront requires a module import, such as `import cf from 'cloudfront'`,
+   * on the first line of the function, so the app's import lines go above the
+   * injected helpers.
+   *
+   * https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/functions-custom-methods.html
+   */
+  const importLines = code.match(IMPORT_LINE_REGEX) ?? [];
+
+  const body = code.replace(IMPORT_LINE_REGEX, '').trim();
+
+  const imports = importLines.length ? `${importLines.join('\n')}\n\n` : '';
+
+  const functionCode = `${imports}${INJECTED_HELPERS}\n\n${body}\n`;
 
   /**
    * The helpers count against the app budget, so the size of the composed
