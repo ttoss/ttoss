@@ -1,4 +1,12 @@
-import { carriesDenial, createIam } from 'src/index';
+import {
+  carriesDenial,
+  type CatalogModule,
+  createConditions,
+  createIam,
+  createPermissionCatalog,
+  createPolicyValidator,
+  createResourceNames,
+} from 'src/index';
 
 const iam = createIam({
   prefix: 'srn:',
@@ -320,4 +328,74 @@ describe('carriesDenial', () => {
     );
     expect(carriesDenial(null)).toBe(false);
   });
+});
+
+describe('a registry that changes at runtime', () => {
+  const registered: string[] = [];
+  let modules: readonly CatalogModule[] = [
+    { module: 'tasks', actions: [{ action: 'tasks:GetTask' }] },
+  ];
+  const live = createIam({
+    prefix: 'srn:',
+    modules: () => {
+      return modules;
+    },
+    denialCodes: (code) => {
+      return registered.includes(code);
+    },
+  });
+  const allow = (action: string) => {
+    return live.validatePolicyDocument({
+      statement: [{ effect: 'Allow', action: [action] }],
+    });
+  };
+
+  test('validates against the modules the getter returns now', () => {
+    expect(allow('notes:GetNote').valid).toBe(false);
+    const catalog = live.catalog;
+    modules = [
+      ...modules,
+      { module: 'notes', actions: [{ action: 'notes:GetNote' }] },
+    ];
+    expect(allow('notes:GetNote').valid).toBe(true);
+    expect(live.catalog).not.toBe(catalog);
+  });
+
+  test('keeps the catalog while the getter returns the same list', () => {
+    expect(live.catalog).toBe(live.catalog);
+  });
+
+  test('reads the denial codes on every validation', () => {
+    const deny = () => {
+      return live.validatePolicyDocument({
+        statement: [
+          {
+            effect: 'Deny',
+            action: ['tasks:GetTask'],
+            denial: { code: 'LATE', message: 'Registered later.' },
+          },
+        ],
+      }).valid;
+    };
+    expect(deny()).toBe(false);
+    registered.push('LATE');
+    expect(deny()).toBe(true);
+  });
+});
+
+test('createPolicyValidator takes a fixed catalog', () => {
+  const { validatePolicyDocument } = createPolicyValidator({
+    names: createResourceNames({ prefix: 'srn:' }),
+    conditions: createConditions({ namespace: 'iam' }),
+    catalog: createPermissionCatalog({
+      modules: [{ module: 'tasks', actions: [{ action: 'tasks:GetTask' }] }],
+    }),
+  });
+  const allow = (action: string) => {
+    return validatePolicyDocument({
+      statement: [{ effect: 'Allow', action: [action] }],
+    }).valid;
+  };
+  expect(allow('tasks:GetTask')).toBe(true);
+  expect(allow('notes:GetNote')).toBe(false);
 });

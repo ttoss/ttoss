@@ -22,17 +22,18 @@ export type ValidationResult<T> =
 export type PolicyValidatorConfig = {
   names: ResourceNames;
   conditions: Conditions;
-  catalog: PermissionCatalog;
+  /** A getter reads a catalog that changes at runtime, on every validation. */
+  catalog: PermissionCatalog | (() => PermissionCatalog);
   /**
    * When present, a pattern naming another type is refused. A predicate reads
    * a registry that changes at runtime.
    */
   resourceTypes?: ResourceTypes;
-  /** When present, a `denial.code` outside it is refused. */
-  denialCodes?: readonly string[];
+  /** When present, a `denial.code` outside it is refused; a predicate as for `resourceTypes`. */
+  denialCodes?: ResourceTypes;
 };
 
-/** The resource types a policy may name: a list, or a lookup into a registry. */
+/** The names a policy may use: a list, or a lookup into a registry. */
 export type ResourceTypes = readonly string[] | ((type: string) => boolean);
 
 const typeLookup = (
@@ -83,12 +84,12 @@ const validateDenialMeta = (args: {
 
 const denialCodeError = (args: {
   code: unknown;
-  denialCodes: ReadonlySet<string> | null;
+  isDenialCode: ((code: string) => boolean) | null;
 }): string | null => {
   if (typeof args.code !== 'string' || args.code === '') {
     return 'must be a non-empty string';
   }
-  if (args.denialCodes !== null && !args.denialCodes.has(args.code)) {
+  if (args.isDenialCode !== null && !args.isDenialCode(args.code)) {
     return `"${args.code}" is not a declared denial code`;
   }
   return null;
@@ -97,7 +98,7 @@ const denialCodeError = (args: {
 const validateDenial = (args: {
   denial: unknown;
   effect: unknown;
-  denialCodes: ReadonlySet<string> | null;
+  isDenialCode: ((code: string) => boolean) | null;
   prefix: string;
   errors: Errors;
 }): void => {
@@ -116,7 +117,7 @@ const validateDenial = (args: {
   }
   const codeError = denialCodeError({
     code: denial.code,
-    denialCodes: args.denialCodes,
+    isDenialCode: args.isDenialCode,
   });
   if (codeError) errors.push(`${prefix}.code: ${codeError}`);
   if (typeof denial.message !== 'string' || denial.message.trim() === '') {
@@ -153,9 +154,9 @@ const readStatements = (
 type Context = {
   names: ResourceNames;
   conditions: Conditions;
-  catalog: PermissionCatalog;
+  catalog: () => PermissionCatalog;
   isResourceType: ((type: string) => boolean) | null;
-  denialCodes: ReadonlySet<string> | null;
+  isDenialCode: ((code: string) => boolean) | null;
 };
 
 /** Actions and resource patterns. */
@@ -177,7 +178,7 @@ const createFieldValidators = (context: Context) => {
         errors.push(
           `${prefix}.action: "${act}" is invalid — must be *, module:*, or module:Operation`
         );
-      } else if (!catalog.isKnownAction(act)) {
+      } else if (!catalog().isKnownAction(act)) {
         // An unknown action never matches, so a typo would silently void a Deny.
         errors.push(`${prefix}.action: "${act}" is not a known action`);
       }
@@ -239,7 +240,7 @@ const createConditionValidators = (context: Context) => {
 
   const isValidConditionKey = (key: string): boolean => {
     if (conditions.isActionConditionKey(key)) {
-      return catalog.listActionConditionKeys().includes(key);
+      return catalog().listActionConditionKeys().includes(key);
     }
     return conditions.isPlatformConditionKey(key);
   };
@@ -262,7 +263,7 @@ const createConditionValidators = (context: Context) => {
         args.errors.push(
           `${args.prefix}.condition.${args.op}: key "${key}" is not a condition key — must be ${[
             conditions.resourceTypeKey,
-            ...catalog.listActionConditionKeys(),
+            ...catalog().listActionConditionKeys(),
             `${conditions.resourceTagKeyPrefix}<tag>`,
             `${conditions.requestTagKeyPrefix}<tag>`,
           ].join(', ')}`
@@ -330,12 +331,12 @@ const createCoverageValidator = (context: Context) => {
     for (const key of [...keys].filter(conditions.isActionConditionKey)) {
       for (const pattern of action) {
         if (typeof pattern !== 'string') continue;
-        const reached = catalog.actionsMatching(pattern);
+        const reached = catalog().actionsMatching(pattern);
         const supplies =
           reached !== null &&
           reached.length > 0 &&
           reached.every((reachedAction) => {
-            return catalog.conditionKeysOf(reachedAction).has(key);
+            return catalog().conditionKeysOf(reachedAction).has(key);
           });
         if (supplies) continue;
         args.errors.push(
@@ -350,13 +351,18 @@ const createCoverageValidator = (context: Context) => {
 
 /** The validator of one deployment's policy documents. */
 export const createPolicyValidator = (config: PolicyValidatorConfig) => {
+  const { catalog } = config;
   const context: Context = {
     names: config.names,
     conditions: config.conditions,
-    catalog: config.catalog,
+    catalog:
+      typeof catalog === 'function'
+        ? catalog
+        : () => {
+            return catalog;
+          },
     isResourceType: typeLookup(config.resourceTypes),
-    denialCodes:
-      config.denialCodes === undefined ? null : new Set(config.denialCodes),
+    isDenialCode: typeLookup(config.denialCodes),
   };
   const { validateAction, validateResource } = createFieldValidators(context);
   const { validateCondition } = createConditionValidators(context);
@@ -392,7 +398,7 @@ export const createPolicyValidator = (config: PolicyValidatorConfig) => {
     validateDenial({
       denial: stmt.denial,
       effect: stmt.effect,
-      denialCodes: context.denialCodes,
+      isDenialCode: context.isDenialCode,
       prefix,
       errors,
     });

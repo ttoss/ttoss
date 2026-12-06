@@ -78,8 +78,24 @@ result.document; // PolicyDocument
 Validation refuses unknown actions, malformed patterns, types outside
 `resourceTypes`, condition keys nothing supplies, undeclared variables and
 denial codes outside `denialCodes`. Each of these would otherwise make a
-`Deny` silently never match. `resourceTypes` may also be a predicate,
-`(type) => boolean`, for types registered at runtime.
+`Deny` silently never match.
+
+For a registry that changes at runtime, `resourceTypes` and `denialCodes` may
+be predicates, `(value) => boolean`, and `modules` a getter. The getter is read
+on every validation; the catalog is rebuilt only when it returns a new list,
+so return the same array until a module registers:
+
+```ts
+const iam = createIam({
+  prefix: 'srn:',
+  modules: () => registry.modules(), // a new array only on register/unregister
+  resourceTypes: (type) => registry.hasType(type),
+  denialCodes: (code) => registry.hasDenialCode(code),
+});
+```
+
+`OwnedPolicy`, `PolicySets`, `LabeledPolicySets` and `ownedBy` take the
+platform's owner type, such as `OwnedPolicy<'top' | { type: 'project'; id: string }>`.
 
 ### Decide a check
 

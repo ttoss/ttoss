@@ -51,19 +51,24 @@ export type PolicyDecision = { allowed: boolean; denial: PolicyDenial | null };
  */
 export type PolicyOwner = 'top' | { type: string; id: string };
 
-export type OwnedPolicy = { owner: PolicyOwner; document: PolicyDocument };
+/** A policy and its owner; `Owner` narrows the owners a platform has. */
+export type OwnedPolicy<Owner extends PolicyOwner = PolicyOwner> = {
+  owner: Owner;
+  document: PolicyDocument;
+};
 
 /**
  * A caller's effective policies as sets that must each allow: a credential's
  * boundary (its key policies, an OAuth consent) is a set beside its owner's.
  */
-export type PolicySets = OwnedPolicy[][];
+export type PolicySets<Owner extends PolicyOwner = PolicyOwner> =
+  OwnedPolicy<Owner>[][];
 
 /** The documents a credential carries, all owned by `owner`. */
-export const ownedBy = (args: {
-  owner: PolicyOwner;
+export const ownedBy = <Owner extends PolicyOwner>(args: {
+  owner: Owner;
   documents: readonly PolicyDocument[];
-}): OwnedPolicy[] => {
+}): OwnedPolicy<Owner>[] => {
   return args.documents.map((document) => {
     return { owner: args.owner, document };
   });

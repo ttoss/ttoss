@@ -1,10 +1,13 @@
 import type { Evaluator, ResourceChain, ResourceLink } from './evaluation';
-import type { PolicyDenial, PolicySets } from './types';
+import type { PolicyDenial, PolicyOwner, PolicySets } from './types';
 
 /** Policy sets grouped by the principal they belong to, so a refusal names it. */
-export type LabeledPolicySets<Principal> = {
+export type LabeledPolicySets<
+  Principal,
+  Owner extends PolicyOwner = PolicyOwner,
+> = {
   principal: Principal;
-  sets: PolicySets;
+  sets: PolicySets<Owner>;
 }[];
 
 /** Who refused a check and the denial of the `Deny` that decided it. */
@@ -26,9 +29,12 @@ export type AuthorizationCheck = {
   context?: Record<string, string>;
 };
 
-export const unlabelPolicySets = <Principal>(
-  labeled: LabeledPolicySets<Principal>
-): PolicySets => {
+export const unlabelPolicySets = <
+  Principal,
+  Owner extends PolicyOwner = PolicyOwner,
+>(
+  labeled: LabeledPolicySets<Principal, Owner>
+): PolicySets<Owner> => {
   return labeled.flatMap(({ sets }) => {
     return sets;
   });

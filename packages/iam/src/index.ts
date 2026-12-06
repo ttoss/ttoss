@@ -21,7 +21,12 @@ export {
   hasUnboundVariable,
   unsuppliedKeyHolds,
 } from './conditions';
-export { createIam, type Iam, type IamConfig } from './createIam';
+export {
+  type CatalogModules,
+  createIam,
+  type Iam,
+  type IamConfig,
+} from './createIam';
 export {
   createEvaluator,
   type Evaluator,
