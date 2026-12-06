@@ -434,6 +434,48 @@ importers:
         specifier: ^0.23.1
         version: 0.23.1(oxc-resolver@11.21.2)(tsx@4.23.15)(typescript@6.0.3)
 
+  packages/audit:
+    devDependencies:
+      '@jest/globals':
+        specifier: ^30.5.2
+        version: 30.5.2
+      '@ttoss/config':
+        specifier: workspace:^
+        version: link:../config
+      jest:
+        specifier: ^30.5.2
+        version: 30.5.2(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@swc/core@1.16.18(@swc/helpers@0.5.23))(@types/node@24.19.2)(typescript@6.0.3))
+      tsdown:
+        specifier: ^0.23.1
+        version: 0.23.1(oxc-resolver@11.21.2)(tsx@4.23.15)(typescript@6.0.3)
+
+  packages/audit-postgresdb:
+    devDependencies:
+      '@jest/globals':
+        specifier: ^30.5.2
+        version: 30.5.2
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
+      '@ttoss/audit':
+        specifier: workspace:^
+        version: link:../audit
+      '@ttoss/config':
+        specifier: workspace:^
+        version: link:../config
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      jest:
+        specifier: ^30.5.2
+        version: 30.5.2(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@swc/core@1.16.18(@swc/helpers@0.5.23))(@types/node@24.19.2)(typescript@6.0.3))
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      tsdown:
+        specifier: ^0.23.1
+        version: 0.23.1(oxc-resolver@11.21.2)(tsx@4.23.15)(typescript@6.0.3)
+
   packages/auth-core:
     dependencies:
       '@ttoss/errors':
@@ -1557,6 +1599,30 @@ importers:
       '@types/koa__multer':
         specifier: ^2.0.8
         version: 2.0.8
+      jest:
+        specifier: ^30.5.2
+        version: 30.5.2(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@swc/core@1.16.18(@swc/helpers@0.5.23))(@types/node@24.19.2)(typescript@6.0.3))
+      supertest:
+        specifier: ^7.3.1
+        version: 7.3.1
+      tsdown:
+        specifier: ^0.23.1
+        version: 0.23.1(oxc-resolver@11.21.2)(tsx@4.23.15)(typescript@6.0.3)
+
+  packages/http-server-audit:
+    devDependencies:
+      '@ttoss/audit':
+        specifier: workspace:^
+        version: link:../audit
+      '@ttoss/config':
+        specifier: workspace:^
+        version: link:../config
+      '@ttoss/http-server':
+        specifier: workspace:^
+        version: link:../http-server
+      '@types/koa':
+        specifier: ^3.0.3
+        version: 3.0.3
       jest:
         specifier: ^30.5.2
         version: 30.5.2(@types/node@24.19.2)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@swc/core@1.16.18(@swc/helpers@0.5.23))(@types/node@24.19.2)(typescript@6.0.3))
