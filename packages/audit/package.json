@@ -1,6 +1,6 @@
 {
   "name": "@ttoss/audit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Durable audit log: entry shape, group commit and the sink contract",
   "keywords": [
     "audit",

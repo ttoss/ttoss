@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 6.3.0 (2026-12-06)
+
+### Features
+
+- **carlin:** put viewer request function imports above the injected helpers ([#1491](https://github.com/ttoss/ttoss/issues/1491)) ([1af4c72](https://github.com/ttoss/ttoss/commit/1af4c72aa4b92c27075e641144a8b12e7e5e84b9))
+- **cloud-vpc:** optional NAT instance with an Elastic IP for private-subnet egress ([#1482](https://github.com/ttoss/ttoss/issues/1482)) ([14664d2](https://github.com/ttoss/ttoss/commit/14664d275598baa9eb7d7ab6986325cdd0a8a7e2))
+
 # [6.2.0](https://github.com/ttoss/ttoss/compare/carlin%406.1.1...carlin%406.2.0) (2026-12-01)
 
 ### Features
