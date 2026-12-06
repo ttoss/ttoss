@@ -1,6 +1,6 @@
 # @ttoss/audit-postgresdb
 
-Postgres sink for [`@ttoss/audit`](../audit): a partitioned, append-only table, written in batches or inside the application's transaction.
+Postgres sink for [`@ttoss/audit`](https://ttoss.dev/docs/modules/packages/audit): a partitioned, append-only table, written in batches or inside the application's transaction.
 
 ## Installation
 

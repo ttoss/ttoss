@@ -8,7 +8,7 @@ Durable audit log for Node.js: the entry shape, group commit and the contract ev
 pnpm add @ttoss/audit
 ```
 
-Adapters: [`@ttoss/audit-postgresdb`](../audit-postgresdb). HTTP: [`@ttoss/http-server-audit`](../http-server-audit).
+Adapters: [`@ttoss/audit-postgresdb`](https://ttoss.dev/docs/modules/packages/audit-postgresdb). HTTP: [`@ttoss/http-server-audit`](https://ttoss.dev/docs/modules/packages/http-server-audit).
 
 ## Recording
 
