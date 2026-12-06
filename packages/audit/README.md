@@ -70,6 +70,15 @@ await runWithAuditContext({
 });
 ```
 
+## Good practices
+
+- **Record before the effect, never after.** An action whose effect cannot be undone (an email, a payment, a call to another service) records its entry first. If `record` rejects, the action has not run, so retrying it is safe.
+- **Never report an action as failed because auditing failed after its effect.** The caller would retry and repeat the effect.
+- **Record a change to your own database with `recordInTransaction`**, so an entry that cannot be stored rolls the change back.
+- **Let refusals and reads fail too**: retrying them has no side effect.
+- **Answer an audit failure with `503` and `Retry-After`**, as `@ttoss/http-server-audit` does, so clients back off instead of retrying at once.
+- **Provision the store ahead and alert on failures.** With Postgres, run `ensureAuditPartitions` on a schedule: an entry whose month has no partition fails its request.
+
 ## Entry
 
 | Field        | Type                                 |
