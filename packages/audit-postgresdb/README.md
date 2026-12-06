@@ -43,7 +43,7 @@ const client = {
 ## Table
 
 - Partitioned by month (UTC) on `occurred_at`; primary key `(id, occurred_at)`.
-- Indexed by `(actor_type, actor_id, occurred_at)` and `(resource_type, resource_id, occurred_at)`.
+- Indexed by `(actor_type, actor_id, occurred_at)`, `(resource_type, resource_id, occurred_at)` and `intent_id`.
 - `UPDATE` and `DELETE` raise `audit entries are append-only`.
 
 ## Partitions and retention
@@ -60,6 +60,18 @@ Retention drops whole months:
 await dropAuditPartitionsBefore({
   client: pool,
   before: new Date('2026-01-01'),
+});
+```
+
+## Unconfirmed intents
+
+An intent (`auditor.begin`) whose result was never stored is an action whose outcome the log does not know. List them, oldest first, to reconcile:
+
+```ts
+const unconfirmed = await findUnconfirmedIntents({
+  client: pool,
+  olderThan: new Date(Date.now() - 15 * 60_000),
+  limit: 100,
 });
 ```
 

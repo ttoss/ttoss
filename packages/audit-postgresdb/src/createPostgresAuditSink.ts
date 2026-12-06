@@ -5,7 +5,7 @@ import type { PostgresQueryable } from './types';
 
 const COLUMNS = `id text, occurred_at timestamptz, action text, outcome text,
   actor_type text, actor_id text, resource_type text, resource_id text,
-  request_id text, ip text, user_agent text, metadata jsonb`;
+  request_id text, ip text, user_agent text, metadata jsonb, intent_id text`;
 
 const toRecord = (entry: AuditEntry) => {
   return {
@@ -21,6 +21,7 @@ const toRecord = (entry: AuditEntry) => {
     ip: entry.ip,
     user_agent: entry.userAgent,
     metadata: entry.metadata,
+    intent_id: entry.intentId,
   };
 };
 
@@ -35,9 +36,9 @@ export const createPostgresAuditSink = (args: {
   const table = parseAuditTable(args.table);
   const sql = `INSERT INTO ${table.qualified}
     (id, occurred_at, action, outcome, actor_type, actor_id, resource_type,
-     resource_id, request_id, ip, user_agent, metadata)
+     resource_id, request_id, ip, user_agent, metadata, intent_id)
     SELECT id, occurred_at, action, outcome, actor_type, actor_id, resource_type,
-           resource_id, request_id, ip, user_agent, NULLIF(metadata, 'null'::jsonb)
+           resource_id, request_id, ip, user_agent, NULLIF(metadata, 'null'::jsonb), intent_id
       FROM jsonb_to_recordset($1::jsonb) AS entry(${COLUMNS})`;
 
   const insert = async (client: PostgresQueryable, entries: AuditEntry[]) => {

@@ -11,7 +11,10 @@ export type AuditResource = {
 };
 
 /** `denied` is an authorization refusal; `failure` is any other error. */
-export type AuditOutcome = 'success' | 'failure' | 'denied';
+export type AuditFinalOutcome = 'success' | 'failure' | 'denied';
+
+/** `pending` marks an intent: recorded before the effect, its result unknown. */
+export type AuditOutcome = AuditFinalOutcome | 'pending';
 
 /** One immutable, persisted record. Absent optional values are `null`. */
 export type AuditEntry = {
@@ -25,6 +28,8 @@ export type AuditEntry = {
   ip: string | null;
   userAgent: string | null;
   metadata: Record<string, unknown> | null;
+  /** On a result entry, the `id` of the intent it completes; else `null`. */
+  intentId: string | null;
 };
 
 /**
@@ -33,7 +38,7 @@ export type AuditEntry = {
  */
 export type AuditEntryInput = {
   action: string;
-  outcome?: AuditOutcome;
+  outcome?: AuditFinalOutcome;
   actor?: AuditActor | null;
   resource?: AuditResource | null;
   requestId?: string | null;
@@ -41,6 +46,21 @@ export type AuditEntryInput = {
   userAgent?: string | null;
   metadata?: Record<string, unknown> | null;
   occurredAt?: Date;
+};
+
+/** What `begin` records: an entry whose outcome is not known yet. */
+export type AuditIntentInput = Omit<AuditEntryInput, 'outcome'>;
+
+/**
+ * The result of an intent. Fields left out are copied from the intent;
+ * request id, IP and user agent always are.
+ */
+export type AuditCompletion = {
+  outcome: AuditFinalOutcome;
+  action?: string;
+  actor?: AuditActor | null;
+  resource?: AuditResource | null;
+  metadata?: Record<string, unknown> | null;
 };
 
 /**

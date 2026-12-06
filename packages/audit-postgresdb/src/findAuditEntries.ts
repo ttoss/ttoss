@@ -13,7 +13,7 @@ const text = (value: unknown): string | null => {
   return value === null ? null : String(value);
 };
 
-const toEntry = (row: Record<string, unknown>): AuditEntry => {
+export const toAuditEntry = (row: Record<string, unknown>): AuditEntry => {
   return {
     id: String(row.id),
     occurredAt: new Date(row.occurred_at as string | Date),
@@ -25,6 +25,7 @@ const toEntry = (row: Record<string, unknown>): AuditEntry => {
     ip: text(row.ip),
     userAgent: text(row.user_agent),
     metadata: (row.metadata ?? null) as Record<string, unknown> | null,
+    intentId: text(row.intent_id),
   };
 };
 
@@ -39,5 +40,5 @@ export const findAuditEntries = async (args: {
     `SELECT * FROM ${table.qualified} WHERE id = ANY($1::text[])`,
     [args.ids]
   );
-  return rows.map(toEntry);
+  return rows.map(toAuditEntry);
 };

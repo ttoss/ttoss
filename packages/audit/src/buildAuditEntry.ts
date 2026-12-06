@@ -6,11 +6,16 @@ import type {
   AuditContext,
   AuditEntry,
   AuditEntryInput,
+  AuditFinalOutcome,
   AuditOutcome,
   AuditResource,
 } from './types';
 
-const OUTCOMES: readonly AuditOutcome[] = ['success', 'failure', 'denied'];
+const FINAL_OUTCOMES: readonly AuditFinalOutcome[] = [
+  'success',
+  'failure',
+  'denied',
+];
 
 const invalid = (message: string): AuditError => {
   return new AuditError({ code: 'AUDIT_INVALID_ENTRY', message });
@@ -48,9 +53,11 @@ const toReference = (args: {
   return { type: args.value.type, id: args.value.id };
 };
 
-const toOutcome = (outcome: AuditOutcome = 'success'): AuditOutcome => {
-  if (!OUTCOMES.includes(outcome)) {
-    throw invalid(`outcome must be one of ${OUTCOMES.join(', ')}`);
+const toOutcome = (
+  outcome: AuditFinalOutcome = 'success'
+): AuditFinalOutcome => {
+  if (!FINAL_OUTCOMES.includes(outcome)) {
+    throw invalid(`outcome must be one of ${FINAL_OUTCOMES.join(', ')}`);
   }
   return outcome;
 };
@@ -98,6 +105,9 @@ export const buildAuditEntry = (args: {
   context: AuditContext | undefined;
   now: () => Date;
   generateId: () => string;
+  /** Set by `begin` (`pending`); otherwise taken from `input.outcome`. */
+  outcome?: AuditOutcome;
+  intentId?: string;
 }): AuditEntry => {
   const { input, context } = args;
   if (!isNonEmptyString(input.action)) {
@@ -107,13 +117,14 @@ export const buildAuditEntry = (args: {
     id: args.generateId(),
     occurredAt: toOccurredAt({ value: input.occurredAt, now: args.now }),
     action: input.action,
-    outcome: toOutcome(input.outcome),
+    outcome: args.outcome ?? toOutcome(input.outcome),
     actor: toReference({ field: 'actor', value: actorOf({ input, context }) }),
     resource: toReference({ field: 'resource', value: input.resource ?? null }),
     requestId: inherit(input.requestId, context?.requestId),
     ip: inherit(input.ip, context?.ip),
     userAgent: inherit(input.userAgent, context?.userAgent),
     metadata: toMetadata(input.metadata),
+    intentId: args.intentId ?? null,
   };
 };
 

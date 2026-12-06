@@ -63,7 +63,7 @@ export const createAuditTable = async (args: {
        id text NOT NULL,
        occurred_at timestamptz NOT NULL,
        action text NOT NULL,
-       outcome text NOT NULL CHECK (outcome IN ('success', 'failure', 'denied')),
+       outcome text NOT NULL CHECK (outcome IN ('pending', 'success', 'failure', 'denied')),
        actor_type text,
        actor_id text,
        resource_type text,
@@ -72,6 +72,7 @@ export const createAuditTable = async (args: {
        ip text,
        user_agent text,
        metadata jsonb,
+       intent_id text,
        PRIMARY KEY (id, occurred_at)
      ) PARTITION BY RANGE (occurred_at)`
   );
@@ -82,6 +83,10 @@ export const createAuditTable = async (args: {
   await args.client.query(
     `CREATE INDEX IF NOT EXISTS "${table.name}_resource_idx"
        ON ${table.qualified} (resource_type, resource_id, occurred_at)`
+  );
+  await args.client.query(
+    `CREATE INDEX IF NOT EXISTS "${table.name}_intent_idx"
+       ON ${table.qualified} (intent_id) WHERE intent_id IS NOT NULL`
   );
   // Entries are immutable. Retention drops whole partitions, which row
   // triggers do not see.

@@ -57,6 +57,30 @@ await client.query('COMMIT');
 
 This is the only mode that cannot leave a change without its entry. `record` stores the entry before the response, but after the change commits.
 
+## Intent and result
+
+When the store is not the application's database, or the effect is outside it (an email, a payment, a call to another service), record an intent before the effect and its result after:
+
+```ts
+const intent = await auditor.begin({
+  action: 'payments.charge',
+  resource: { type: 'invoice', id: 'inv_1' },
+});
+// begin rejected? The charge never ran: answer 503 and let the caller retry.
+
+const charge = await payments.charge(invoice);
+
+await intent.complete({
+  outcome: 'success',
+  metadata: { chargeId: charge.id },
+});
+```
+
+- `begin` stores an entry with `outcome: 'pending'` and rejects like `record`.
+- `complete` stores the result with `intentId` set to the intent's `id`. It never rejects: the effect already happened, so it retries (`completionAttempts`, default 5, from `completionRetryMs`, default 100 ms, doubling) and then calls `onCompletionFailure` (default: a process warning with code `AUDIT_COMPLETION_FAILED`).
+- Fields `complete` leaves out are copied from the intent.
+- An intent no result completes is an action whose outcome the log does not know: find them with the sink's query (Postgres: `findUnconfirmedIntents`) and reconcile.
+
 ## Context
 
 Entries recorded inside `runWithAuditContext` inherit its actor, request id, IP and user agent, across awaits. A field left `undefined` in `record` inherits; an explicit `null` overrides.
@@ -72,8 +96,9 @@ await runWithAuditContext({
 
 ## Good practices
 
-- **Record before the effect, never after.** An action whose effect cannot be undone (an email, a payment, a call to another service) records its entry first. If `record` rejects, the action has not run, so retrying it is safe.
-- **Never report an action as failed because auditing failed after its effect.** The caller would retry and repeat the effect.
+- **Record before the effect, never after.** An action whose effect cannot be undone (an email, a payment, a call to another service) records its intent first with `begin`. If it rejects, the action has not run, so retrying it is safe.
+- **Never report an action as failed because auditing failed after its effect.** The caller would retry and repeat the effect. `complete` never rejects for this reason.
+- **Reconcile unconfirmed intents** on a schedule: each is an action whose outcome the log does not know.
 - **Record a change to your own database with `recordInTransaction`**, so an entry that cannot be stored rolls the change back.
 - **Let refusals and reads fail too**: retrying them has no side effect.
 - **Answer an audit failure with `503` and `Retry-After`**, as `@ttoss/http-server-audit` does, so clients back off instead of retrying at once.
@@ -81,18 +106,19 @@ await runWithAuditContext({
 
 ## Entry
 
-| Field        | Type                                 |
-| ------------ | ------------------------------------ |
-| `id`         | `string` (UUID by default)           |
-| `occurredAt` | `Date`                               |
-| `action`     | `string`                             |
-| `outcome`    | `'success' \| 'failure' \| 'denied'` |
-| `actor`      | `{ type, id } \| null`               |
-| `resource`   | `{ type, id } \| null`               |
-| `requestId`  | `string \| null`                     |
-| `ip`         | `string \| null`                     |
-| `userAgent`  | `string \| null`                     |
-| `metadata`   | plain object `\| null`               |
+| Field        | Type                                                                     |
+| ------------ | ------------------------------------------------------------------------ |
+| `id`         | `string` (UUID by default)                                               |
+| `occurredAt` | `Date`                                                                   |
+| `action`     | `string`                                                                 |
+| `outcome`    | `'pending' \| 'success' \| 'failure' \| 'denied'` (`pending`: an intent) |
+| `actor`      | `{ type, id } \| null`                                                   |
+| `resource`   | `{ type, id } \| null`                                                   |
+| `requestId`  | `string \| null`                                                         |
+| `ip`         | `string \| null`                                                         |
+| `userAgent`  | `string \| null`                                                         |
+| `metadata`   | plain object `\| null`                                                   |
+| `intentId`   | on a result, the intent's `id`; else `null`                              |
 
 ## Errors
 

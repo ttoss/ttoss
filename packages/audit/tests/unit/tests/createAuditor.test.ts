@@ -3,7 +3,6 @@ import {
   AuditError,
   type AuditSink,
   createAuditor,
-  getExplicitRecordCount,
   isAuditError,
   runWithAuditContext,
 } from 'src/index';
@@ -77,6 +76,7 @@ test('record resolves with the stored entry only after the sink stored it', asyn
     ip: null,
     userAgent: null,
     metadata: null,
+    intentId: null,
   });
 });
 
@@ -258,31 +258,6 @@ test('explicit null overrides the context; absent inherits it', async () => {
   expect(entry).toMatchObject({ actor: null, ip: null, requestId: 'req_1' });
 });
 
-test('records are counted in their scope, and only once stored', async () => {
-  const sink: AuditSink = {
-    write: jest
-      .fn()
-      .mockRejectedValueOnce(new Error('down'))
-      .mockResolvedValue(undefined),
-  };
-  const auditor = createAuditor({ sink, maxWaitMs: 0 });
-
-  const counts = await runWithAuditContext({
-    context: {},
-    fn: async () => {
-      await auditor.record({ action: 'a' }).catch(() => {
-        return undefined;
-      });
-      const afterFailure = getExplicitRecordCount();
-      await auditor.record({ action: 'b' });
-      return { afterFailure, afterSuccess: getExplicitRecordCount() };
-    },
-  });
-
-  expect(counts).toEqual({ afterFailure: 0, afterSuccess: 1 });
-  expect(getExplicitRecordCount()).toBe(0);
-});
-
 describe('recordInTransaction', () => {
   test('writes through writeInTransaction, outside the batch', async () => {
     const sink = createMemoryAuditSink();
@@ -298,7 +273,6 @@ describe('recordInTransaction', () => {
           action: 'secrets.delete',
           resource: { type: 'secret', id: 'sec_1' },
         });
-        expect(getExplicitRecordCount()).toBe(1);
         return recorded;
       },
     });

@@ -7,6 +7,7 @@ import {
   dropAuditPartitionsBefore,
   ensureAuditPartitions,
   findAuditEntries,
+  findUnconfirmedIntents,
   type PostgresQueryable,
 } from 'src/index';
 
@@ -216,4 +217,66 @@ test('the default table is audit_entries', async () => {
   await expect(
     findAuditEntries({ client: database.pool, ids: [entry.id] })
   ).resolves.toEqual([entry]);
+});
+
+describe('intents', () => {
+  test('an intent completed by begin and complete is confirmed; one left open is found', async () => {
+    const table = uniqueTable('intents');
+    await createAuditTable({ client: database.pool, table });
+    const auditor = createAuditor({
+      sink: createPostgresAuditSink({ client: database.pool, table }),
+      maxWaitMs: 0,
+    });
+
+    const confirmed = await auditor.begin({ action: 'payments.charge' });
+    await confirmed.complete({ outcome: 'success' });
+    const open = await auditor.begin({ action: 'emails.send' });
+
+    const unconfirmed = await findUnconfirmedIntents({
+      client: database.pool,
+      table,
+      olderThan: new Date(Date.now() + 60_000),
+    });
+
+    expect(unconfirmed).toEqual([open.entry]);
+  });
+
+  test('only intents older than the cutoff are listed, oldest first, up to the limit', async () => {
+    const table = uniqueTable('cutoff');
+    await createAuditTable({ client: database.pool, table });
+    const sink = createPostgresAuditSink({ client: database.pool, table });
+    const at = (iso: string) => {
+      return makeAuditEntry({ outcome: 'pending', occurredAt: new Date(iso) });
+    };
+    const oldest = at(`${new Date().toISOString().slice(0, 7)}-01T00:00:01Z`);
+    const older = at(`${new Date().toISOString().slice(0, 7)}-01T00:00:02Z`);
+    const recent = makeAuditEntry({ outcome: 'pending' });
+    const plain = makeAuditEntry({ occurredAt: oldest.occurredAt });
+    await sink.write({ entries: [older, recent, oldest, plain] });
+
+    const listed = await findUnconfirmedIntents({
+      client: database.pool,
+      table,
+      olderThan: new Date(older.occurredAt.getTime() + 1),
+    });
+    const limited = await findUnconfirmedIntents({
+      client: database.pool,
+      table,
+      olderThan: new Date(older.occurredAt.getTime() + 1),
+      limit: 1,
+    });
+
+    expect(listed).toEqual([oldest, older]);
+    expect(limited).toEqual([oldest]);
+  });
+
+  test.each([0, 2.5])('refuses limit = %p', async (limit) => {
+    await expect(
+      findUnconfirmedIntents({
+        client: database.pool,
+        olderThan: new Date(),
+        limit,
+      })
+    ).rejects.toThrow('limit');
+  });
 });

@@ -32,6 +32,7 @@ export const makeAuditEntry = (
     ip: '203.0.113.7',
     userAgent: 'conformance/1.0',
     metadata: { changed: ['title'] },
+    intentId: null,
     ...overrides,
   };
 };
@@ -94,6 +95,14 @@ const defineStorageTests = <Transaction>(suite: Suite<Transaction>): void => {
     ];
     await suite.harness().sink.write({ entries });
     await suite.expectStored(entries);
+  });
+
+  test('an intent and the result that completes it round-trip', async () => {
+    const intent = makeAuditEntry({ outcome: 'pending' });
+    const result = makeAuditEntry({ outcome: 'success', intentId: intent.id });
+    await suite.harness().sink.write({ entries: [intent] });
+    await suite.harness().sink.write({ entries: [result] });
+    await suite.expectStored([intent, result]);
   });
 
   test('an empty batch resolves', async () => {

@@ -1,6 +1,6 @@
 # @ttoss/http-server-audit
 
-Audit middleware for [`@ttoss/http-server`](../http-server). Each audited request is recorded through [`@ttoss/audit`](../audit), and its response waits until the entry is stored; when it cannot be stored, the response is `503`.
+Audit middleware for [`@ttoss/http-server`](../http-server), recording through [`@ttoss/audit`](../audit). A request with effects records an intent before its route runs and its result after, so no entry is lost and no effect is reported as failed because of auditing.
 
 ## Installation
 
@@ -31,7 +31,15 @@ app.use(router.routes());
 
 ## What is recorded
 
-- Every `POST`, `PUT`, `PATCH` and `DELETE`, and any request whose route sets `ctx.state.audit`.
+`POST`, `PUT`, `PATCH` and `DELETE` (the `methods` option) have effects:
+
+1. Before the route: an intent (`outcome: 'pending'`, `action` `"<METHOD> <path>"`). When it cannot be stored, the response is `503` with `Retry-After` and the route does not run, so a retry is safe.
+2. After the route, success or error: the result, linked by `intentId`. When it cannot be stored, the response keeps the route's outcome; the auditor retries and the intent stays unconfirmed (see `@ttoss/audit`, Intent and result).
+
+Any other method has no effect. It is recorded once, after the route, only when the route sets `ctx.state.audit`, and answers `503` when that entry cannot be stored.
+
+The result entry carries:
+
 - `action`: `"<METHOD> <route pattern>"`, e.g. `DELETE /documents/:id`.
 - `outcome`: `success` below `400`, `denied` for `401` and `403`, `failure` otherwise.
 - `actor`: `{ type: 'user', id }` from `ctx.state.user.id`.
@@ -52,14 +60,14 @@ router.delete('/documents/:id', async (ctx) => {
 
 ## In the same transaction
 
-A route that calls `auditor.recordInTransaction` inside the scope gets the request's actor, request id, IP and user agent filled in, and the middleware does not record the request again. If the request then fails, the failure is still recorded.
+A route that calls `auditor.recordInTransaction` inside the scope gets the request's actor, request id, IP and user agent filled in. Its entry is stored between the request's intent and result.
 
 ## Options
 
-| Option            | Default                                   |
-| ----------------- | ----------------------------------------- |
-| `auditor`         | required                                  |
-| `methods`         | `['POST', 'PUT', 'PATCH', 'DELETE']`      |
-| `resolveActor`    | `{ type: 'user', id: ctx.state.user.id }` |
-| `resolveAction`   | `"<METHOD> <route pattern or path>"`      |
-| `requestIdHeader` | `x-request-id`                            |
+| Option            | Default                                                             |
+| ----------------- | ------------------------------------------------------------------- |
+| `auditor`         | required                                                            |
+| `methods`         | `['POST', 'PUT', 'PATCH', 'DELETE']`: recorded as intent and result |
+| `resolveActor`    | `{ type: 'user', id: ctx.state.user.id }`                           |
+| `resolveAction`   | `"<METHOD> <route pattern or path>"`                                |
+| `requestIdHeader` | `x-request-id`                                                      |
