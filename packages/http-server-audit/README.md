@@ -1,6 +1,6 @@
 # @ttoss/http-server-audit
 
-Audit middleware for [`@ttoss/http-server`](../http-server), recording through [`@ttoss/audit`](../audit). A request with effects records an intent before its route runs and its result after, so no entry is lost and no effect is reported as failed because of auditing.
+Audit middleware for [`@ttoss/http-server`](https://ttoss.dev/docs/modules/packages/http-server), recording through [`@ttoss/audit`](https://ttoss.dev/docs/modules/packages/audit). A request with effects records an intent before its route runs and its result after, so no entry is lost and no effect is reported as failed because of auditing.
 
 ## Installation
 
