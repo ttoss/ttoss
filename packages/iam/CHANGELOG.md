@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.4.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fiam%400.3.1...%40ttoss%2Fiam%400.4.0) (2026-12-06)
+
+### Features
+
+- **iam:** read the catalog and denial codes from a runtime registry ([#1490](https://github.com/ttoss/ttoss/issues/1490)) ([b302c54](https://github.com/ttoss/ttoss/commit/b302c54a8c0ff9c830d6cd884253ace068441a7e))
+
 ## [0.3.1](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fiam%400.3.0...%40ttoss%2Fiam%400.3.1) (2026-12-05)
 
 ### Bug Fixes
