@@ -33,16 +33,21 @@ const family = (address: string): number => {
   return address.includes(':') ? 6 : 4;
 };
 
+const answer = (address: string | null): dns.LookupAddress[] => {
+  return address === null ? [] : [{ address, family: family(address) }];
+};
+
 /**
  * DNS is the one thing mocked: `checked` answers the pre-request check,
- * `connected` every lookup at connect — a rebinding resolver.
+ * `connected` every lookup at connect — a rebinding resolver. `null` answers
+ * no address.
  */
 export const answerDns = (args: {
-  checked: string;
-  connected: string;
+  checked: string | null;
+  connected: string | null;
 }): void => {
   const checked = async (): Promise<dns.LookupAddress[]> => {
-    return [{ address: args.checked, family: family(args.checked) }];
+    return answer(args.checked);
   };
   const connected = (
     _hostname: string,
@@ -53,12 +58,13 @@ export const answerDns = (args: {
       family?: number
     ) => void
   ): void => {
-    const address = args.connected;
+    const addresses = answer(args.connected);
     if (options.all) {
-      callback(null, [{ address, family: family(address) }]);
+      callback(null, addresses);
       return;
     }
-    callback(null, address, family(address));
+    const [first] = addresses;
+    callback(null, first?.address ?? '', first?.family);
   };
   jest
     .spyOn(dnsPromises, 'lookup')

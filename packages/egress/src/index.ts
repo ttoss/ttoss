@@ -14,6 +14,7 @@ export {
 export {
   assertEgressAllowed,
   type EgressResolver,
+  type EgressUnresolved,
 } from './assertEgressAllowed';
 export {
   type CappedResponse,

@@ -43,9 +43,20 @@ const response = await fetchWebhook(webhook.url, {
 | `onRequest`               | none          | Called before each hop goes on the wire, once its check passed       |
 | `credentialHeaders`       | none          | Your own credential headers, dropped on a cross-origin redirect      |
 | `strippedOnEveryRedirect` | none          | Headers dropped on every redirect                                    |
+| `unresolved`              | `'refuse'`    | A host resolving to no address before the request (see below)        |
 | `fetch`                   | undici's      | The `fetch` each hop runs on (see [Injected fetch](#injected-fetch)) |
 
 `Authorization`, `Cookie`, `Proxy-Authorization` and `X-Amz-Security-Token` are always dropped on a cross-origin redirect. `301`, `302` and `303` continue as a `GET` without a body; `307` and `308` keep the method and body.
+
+#### A host that does not resolve yet
+
+By default a host that resolves to no address before the request is refused as `unresolved`. `unresolved: 'connect'` sends it on with the egress agent as `dispatcher`, whose lookup at connect refuses it (`unresolved`) unless it resolves by then, and only to allowed addresses (`non_public_address` otherwise). A host resolving to a non-allowed address is refused before the request either way.
+
+```ts
+const guarded = egressFetch({ allowlist, unresolved: 'connect' });
+```
+
+`assertEgressAllowed` has no such option: it returns before any request, so nothing would check the host at connect.
 
 #### Leaving redirects to the caller
 

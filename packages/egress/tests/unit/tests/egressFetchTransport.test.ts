@@ -152,3 +152,107 @@ describe('egressFetch on an injected fetch', () => {
     }
   });
 });
+
+describe("egressFetch with unresolved: 'connect'", () => {
+  test('sends a name that resolves to nothing with the egress agent as dispatcher', async () => {
+    const { server, port } = await startServer((_req, res) => {
+      res.end('reached');
+    });
+    answerDns({ checked: null, connected: '127.0.0.1' });
+    const fetch = jest.fn(undiciFetch);
+    try {
+      const response = await egressFetch({
+        allowlist: parseEgressAllowlist('127.0.0.0/8'),
+        fetch,
+        unresolved: 'connect',
+      })(`http://late.example:${port}/`);
+      await expect(response.text()).resolves.toBe('reached');
+      expect(fetch.mock.calls[0][1]?.dispatcher).toBeInstanceOf(Agent);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  test('the dispatcher it sends with refuses a private address at connect', async () => {
+    let reached = false;
+    const { server, port } = await startServer((_req, res) => {
+      reached = true;
+      res.end('SECRET');
+    });
+    answerDns({ checked: null, connected: '127.0.0.1' });
+    const fetch = jest.fn(undiciFetch);
+    try {
+      const error = await refusal(
+        egressFetch({ fetch, unresolved: 'connect' })(
+          `http://late.example:${port}/`
+        )
+      );
+      expect(fetch.mock.calls[0][1]?.dispatcher).toBeInstanceOf(Agent);
+      expect(error.reason).toBe('non_public_address');
+      expect(error.address).toBe('127.0.0.1');
+      expect(reached).toBe(false);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  test('refuses at connect a name that still resolves to nothing', async () => {
+    answerDns({ checked: null, connected: null });
+    const error = await refusal(
+      egressFetch({ unresolved: 'connect' })('http://late.example/')
+    );
+    expect(error.reason).toBe('unresolved');
+    expect(error.host).toBe('late.example');
+    expect(error.message).toMatch(/at connect/);
+  });
+
+  test('refuses at connect a name resolving to a private address by then', async () => {
+    let reached = false;
+    const { server, port } = await startServer((_req, res) => {
+      reached = true;
+      res.end('SECRET');
+    });
+    answerDns({ checked: null, connected: '127.0.0.1' });
+    try {
+      const error = await refusal(
+        egressFetch({ unresolved: 'connect' })(`http://late.example:${port}/`)
+      );
+      expect(error.reason).toBe('non_public_address');
+      expect(error.address).toBe('127.0.0.1');
+      expect(reached).toBe(false);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  test('still refuses before the request a name resolving to a private address', async () => {
+    answerDns({ checked: '10.0.0.1', connected: '10.0.0.1' });
+    const fetch = jest.fn(undiciFetch);
+    const error = await refusal(
+      egressFetch({ fetch, unresolved: 'connect' })('http://private.example/')
+    );
+    expect(error.reason).toBe('non_public_address');
+    expect(error.address).toBe('10.0.0.1');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('egressFetch by default', () => {
+  test('refuses before the request a name that resolves to nothing', async () => {
+    answerDns({ checked: null, connected: '127.0.0.1' });
+    const fetch = jest.fn(undiciFetch);
+    const error = await refusal(egressFetch({ fetch })('http://late.example/'));
+    expect(error.reason).toBe('unresolved');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("refuses it with unresolved: 'refuse'", async () => {
+    answerDns({ checked: null, connected: '127.0.0.1' });
+    const fetch = jest.fn(undiciFetch);
+    const error = await refusal(
+      egressFetch({ fetch, unresolved: 'refuse' })('http://late.example/')
+    );
+    expect(error.reason).toBe('unresolved');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
