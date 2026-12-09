@@ -52,8 +52,11 @@ export interface BuildAuthUrlOptions {
 export interface ExchangeCodeOptions {
   /** Authorization code received on the callback. */
   code: string;
-  /** Must match the `redirectUri` used to build the authorization URL. */
-  redirectUri: string;
+  /**
+   * The `redirectUri` the authorization request carried; omit it when that
+   * request named none, and no `redirect_uri` is sent (RFC 6749 §4.1.3).
+   */
+  redirectUri?: string;
   /** The PKCE verifier whose challenge went on the authorization URL. */
   codeVerifier?: string;
 }
@@ -351,7 +354,7 @@ export const createOAuthClient = (provider: OAuthProvider): OAuthClient => {
         body: {
           grant_type: 'authorization_code',
           code,
-          redirect_uri: redirectUri,
+          ...(redirectUri ? { redirect_uri: redirectUri } : {}),
           ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
         },
       });
