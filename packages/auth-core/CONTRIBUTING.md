@@ -155,3 +155,13 @@ Re-litigation answers:
 - "Why take the algorithm from the key, not the header?" → a header-chosen `alg` is the classic confusion attack; a JWK verifies only with the algorithm its material implies, and the header must agree.
 - "Why can't app claims override `sub` or `aud`?" → `claims` often carries user-derived data, and a token whose audience or subject the app rewrote by accident is a cross-tenant token.
 - "Why a fixed one-active-key rule?" → two signing keys make which `kid` a token carries depend on the replica, and a set with none cannot mint. Both fail at startup instead of in production.
+
+### ADR-007: `verifyJwt` requires `audience` and `issuer`, with `null` as the explicit opt-out
+
+Status: accepted (2026-12-09)
+Tags: jwt, claims
+
+Decision: `verifyJwt` (and `SigningKeySet.verify`, and `@ttoss/http-server-auth`'s `jwt` strategy) take required `audience: string | string[] | null` and `issuer: string | null`, refuse a token without a numeric `exp` or with a future `nbf`, and check header `typ` when given; `clockToleranceSeconds` defaults to `0`. `signJwt` requires `expiresInSeconds` or a payload `exp`.
+Rejected: optional `audience` / `issuer` (the jose shape), because a verifier that forgets them accepts a token minted for another service; requiring `typ`, because most HS256 tokens carry the default `JWT` and the check only matters where several token kinds share a key; a non-zero default tolerance, because skew is a deployment fact the caller knows.
+Cost: every caller names both values; a JavaScript caller that omits them gets `null` for every token instead of a type error.
+Anchors: `src/jwt.ts` (`JwtClaimOptions`, `JwtExpiryArgs`), `src/signingKeySet.ts`, `tests/unit/tests/jwtClaims.test.ts`.

@@ -249,7 +249,14 @@ test('falls back to the issuer as audience and omits the refresh token when not 
 
   expect(body).not.toHaveProperty('refresh_token');
   expect(body.expires_in).toBe(60);
-  expect(keySet.verify(body.access_token as string)).toMatchObject({
+  expect(
+    keySet.verify({
+      token: body.access_token as string,
+      audience: ISSUER,
+      issuer: ISSUER,
+      typ: 'at+jwt',
+    })
+  ).toMatchObject({
     aud: ISSUER,
     sub: 'user-9',
     scope: '',
