@@ -1,8 +1,25 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
+/**
+ * The part of `fetch` that `apiCall` uses, so the global `fetch` and a guarded
+ * one such as `@ttoss/egress`'s `egressFetch` both fit without a cast.
+ */
+export type ApiFetch = (
+  input: string,
+  init: { method: string; headers: Record<string, string>; body?: string }
+) => Promise<{
+  ok: boolean;
+  status: number;
+  statusText: string;
+  headers: { get: (name: string) => string | null };
+  json: () => Promise<unknown>;
+  text: () => Promise<string>;
+}>;
+
 export interface RequestContext {
   apiBaseUrl?: string;
   apiHeaders: Record<string, string>;
+  fetch?: ApiFetch;
   identity?: unknown;
   /** The MCP request's `Accept-Language` header, when the client sent one. */
   acceptLanguage?: string;

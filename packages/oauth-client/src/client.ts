@@ -1,5 +1,6 @@
 import { OAuthTokenError } from './errors';
 import type {
+  OAuthFetchResponse,
   OAuthProvider,
   TokenRecord,
   TokenResponse,
@@ -106,7 +107,7 @@ export interface OAuthClient {
 
 /** The answer's text, refused past `maxBytes` without reading the rest. */
 const readText = async (args: {
-  response: Response;
+  response: OAuthFetchResponse;
   maxBytes: number;
 }): Promise<string | null> => {
   const reader = args.response.body?.getReader();

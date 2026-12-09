@@ -130,6 +130,20 @@ const data = await apiCall('GET', 'https://partner.api.com/data', {
 
 `apiCall` throws with a clear message when called with a relative path and no `apiBaseUrl` is configured in the context.
 
+### Tenant-supplied URLs
+
+`apiCall` runs on the global `fetch` unless `createMcpRouter` gets a `fetch`. When a tool calls a URL a tenant chose, pass a guarded one, such as `egressFetch` from [`@ttoss/egress`](https://ttoss.dev/docs/modules/packages/egress), so the request reaches the public internet only, checked on every redirect hop and again at connect:
+
+```typescript
+import { egressFetch } from '@ttoss/egress';
+
+const mcpRouter = createMcpRouter(mcpServer, {
+  fetch: egressFetch({ noun: 'Tool URL' }),
+});
+```
+
+The option is typed `ApiFetch`, the part of `fetch` that `apiCall` uses, so both fit without a cast. This package does not depend on `@ttoss/egress`.
+
 ### Errors
 
 A non-2xx response throws an `ApiError` carrying the HTTP `status` and the parsed `body` (`undefined` when it was not JSON). Its message is read off the error body — `{ error: 'text' }` and `{ error: { code, message } }` both work, the latter as `code: message`. A body naming neither falls back to `HTTP <status>`.
@@ -751,6 +765,7 @@ Creates a Koa router configured to handle MCP protocol requests.
   - `streaming` (`boolean`) — `false` on a host that buffers the response (AWS Lambda behind API Gateway): no change notifications are advertised, so `subscriptions/listen` completes at once (default: `true`); see [Hosting without streaming](#hosting-without-streaming-aws-lambda)
   - `apiBaseUrl` (`string`) — Base URL prepended to relative paths in `apiCall`
   - `getApiHeaders` (`(ctx: Context) => Record<string, string>`) — Return headers to inject into every `apiCall` for this request
+  - `fetch` (`ApiFetch`) — The `fetch` every `apiCall` runs on (default: the global one); see [Tenant-supplied URLs](#tenant-supplied-urls)
   - `auth` (`McpAuthOptions`) — OAuth/JWT authentication; see [Authentication](#authentication)
     - `auth.cognitoUserPool` — Cognito user pool config (`userPoolId`, `clientId`, `tokenUse`)
     - `auth.verifyToken` — Custom async token verifier `(token: string) => Promise<unknown>`

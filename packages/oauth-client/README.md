@@ -179,6 +179,21 @@ const accessToken = await client.getValidToken(
 );
 ```
 
+## Tenant-configured endpoints
+
+When a tenant chooses the authorization server, its token and revocation URLs are tenant-supplied: pass a guarded `fetch`, such as `egressFetch` from [`@ttoss/egress`](https://ttoss.dev/docs/modules/packages/egress), so each request reaches the public internet only, checked on every redirect hop and again at connect:
+
+```ts
+import { egressFetch } from '@ttoss/egress';
+
+const client = createOAuthClient({
+  ...provider,
+  fetch: egressFetch({ noun: 'Token endpoint' }),
+});
+```
+
+`fetch` is typed `OAuthFetch`, the part of `fetch` the client uses, so the global `fetch` and `egressFetch` both fit without a cast. This package does not depend on `@ttoss/egress`.
+
 ## API
 
 | Export                                 | Purpose                                                          |
