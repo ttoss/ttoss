@@ -57,6 +57,17 @@ const oauthError = (
   return { status, body: { error, error_description: description } };
 };
 
+/**
+ * RFC 6749 §5.2: a 401 `invalid_client` carries a `WWW-Authenticate` challenge
+ * for the scheme the token endpoint accepts.
+ */
+const invalidClient = (): OAuthResponse => {
+  return {
+    ...oauthError(401, 'invalid_client', 'client authentication failed'),
+    headers: { 'WWW-Authenticate': 'Basic' },
+  };
+};
+
 const buildTokenResponse = (
   tokens: IssuedTokens,
   scopes: string[]
@@ -85,7 +96,7 @@ const handleAuthorizationCodeGrant = async (
 
   const client = await authenticateClient(request, clientStore);
   if (!client) {
-    return oauthError(401, 'invalid_client', 'client authentication failed');
+    return invalidClient();
   }
 
   const code = asString(body.code);
@@ -154,7 +165,7 @@ const handleRefreshTokenGrant = async (
 
   const client = await authenticateClient(request, clientStore);
   if (!client) {
-    return oauthError(401, 'invalid_client', 'client authentication failed');
+    return invalidClient();
   }
 
   if (!onRefreshToken) {

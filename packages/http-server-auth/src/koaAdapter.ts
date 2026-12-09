@@ -45,5 +45,8 @@ export const applyResponse = (ctx: Context, res: AuthHttpResponse): void => {
   }
 
   ctx.status = res.status;
+  if (res.headers) {
+    ctx.set(res.headers);
+  }
   ctx.body = res.body;
 };

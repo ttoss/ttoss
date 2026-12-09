@@ -740,7 +740,7 @@ describe('createOAuthHandlers — token (authorization_code)', () => {
     expect((res.body as { scope: string }).scope).toBe('mcp:access read');
   });
 
-  test('ignores a malformed Basic auth header without a colon', async () => {
+  test('refuses a malformed Basic auth header without a colon', async () => {
     const basic = Buffer.from('no-colon-here').toString('base64');
     const res = await token(
       setup(),

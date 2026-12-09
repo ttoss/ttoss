@@ -348,7 +348,7 @@ const obj = decode(encoded);
 
 ## OAuth 2.1 authorization server
 
-`createOAuthHandlers` is a **runner-agnostic** OAuth 2.1 authorization-server engine: it implements the authorize/token/register flow and discovery metadata (RFC 8414, 7591, 7636, 6749, 9728) on top of the PKCE/code/JWT primitives above. It operates on plain `{ query, body, headers }` → `{ status, body, redirect }` objects, with no HTTP framework coupling, so any runtime (Koa, AWS Lambda, GraphQL) can host it through a thin adapter — [`@ttoss/http-server-auth`](https://ttoss.dev/docs/modules/packages/http-server-auth) ships the Koa one as `oauthServer()`.
+`createOAuthHandlers` is a **runner-agnostic** OAuth 2.1 authorization-server engine: it implements the authorize/token/register flow and discovery metadata (RFC 8414, 7591, 7636, 6749, 9728) on top of the PKCE/code/JWT primitives above. It operates on plain `{ query, body, headers }` → `{ status, body, headers, redirect }` objects, with no HTTP framework coupling, so any runtime (Koa, AWS Lambda, GraphQL) can host it through a thin adapter — [`@ttoss/http-server-auth`](https://ttoss.dev/docs/modules/packages/http-server-auth) ships the Koa one as `oauthServer()`.
 
 ```ts
 import { createOAuthHandlers } from '@ttoss/auth-core';
@@ -362,6 +362,8 @@ const oauth = createOAuthHandlers({
 });
 const res = await oauth.token({ query: {}, body, headers }); // { status, body }
 ```
+
+The token endpoint authenticates the client with an `Authorization: Basic` header (`client_secret_basic`), body credentials (`client_secret_post`), or `client_id` alone for a public client. A failed authentication answers `401 invalid_client` with `WWW-Authenticate: Basic` (RFC 6749 §5.2), including a malformed Basic header — bad base64, no colon, or bad percent-encoding — which never falls back to body credentials. An adapter applies the response's `headers`.
 
 Setting `resource` also enables resource indicators ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)): a `resource` parameter on `/authorize` or `/token` that names anything else fails with `invalid_target`, and `issueTokens` receives `resource` so the app can put it in the token's `aud` — the claim `@ttoss/http-server-mcp`'s `resourceIndicator` checks. Without `resource`, the parameter is ignored.
 

@@ -236,6 +236,27 @@ describe('oauthServer (Koa adapter)', () => {
     expect(tokenRes.status).toBe(200);
     expect(tokenRes.body.access_token).toBe('access');
   });
+
+  test.each([
+    ['bad base64', 'Basic !!!not*base64!!!'],
+    ['no colon', `Basic ${Buffer.from('client-abc').toString('base64')}`],
+    [
+      'bad percent-encoding',
+      `Basic ${Buffer.from('%zz:secret-xyz').toString('base64')}`,
+    ],
+  ])(
+    'token answers 401 invalid_client with WWW-Authenticate on %s',
+    async (_shape, authorization) => {
+      const res = await request(buildApp().callback())
+        .post('/token')
+        .type('form')
+        .set('Authorization', authorization)
+        .send({ grant_type: 'authorization_code', code: 'x' });
+      expect(res.status).toBe(401);
+      expect(res.headers['www-authenticate']).toBe('Basic');
+      expect(res.body.error).toBe('invalid_client');
+    }
+  );
 });
 
 describe('createProtectedResourceMetadataMiddleware', () => {

@@ -37,6 +37,8 @@ export interface OAuthResponse {
   status: number;
   /** JSON-serializable response body. */
   body?: unknown;
+  /** Response headers the adapter sets (e.g. `WWW-Authenticate`). */
+  headers?: Record<string, string>;
   /** When set, the adapter should issue a 302 redirect to this URL. */
   redirect?: string;
 }
