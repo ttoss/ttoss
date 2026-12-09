@@ -81,6 +81,8 @@ const authServer = oauthServer({
     const payload = verifyJwt({
       token: refreshToken,
       secret: process.env.JWT_REFRESH_SECRET!,
+      audience: null,
+      issuer: null,
     });
     if (!payload) return undefined; // reject — client must re-authorize
     return {

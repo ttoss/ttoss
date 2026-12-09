@@ -25,7 +25,9 @@ const auditor = createAuditor({
 
 const app = new App();
 app.use(auditMiddleware({ auditor }));
-app.use(authMiddleware({ strategies: ['jwt'], jwt: { secret } }));
+app.use(
+  authMiddleware({ strategies: ['jwt'], jwt: { secret, audience, issuer } })
+);
 app.use(router.routes());
 ```
 
