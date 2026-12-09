@@ -65,7 +65,11 @@ describe('createRefreshRotation — onRefreshToken', () => {
       client,
       scopes: [],
     });
-    expect(result).toEqual({ subject: 'user-1', scopes: ['read', 'write'] });
+    expect(result).toEqual({
+      subject: 'user-1',
+      scopes: ['read', 'write'],
+      familyId: expect.any(String),
+    });
   });
 
   test('rejects an unknown token', async () => {
@@ -207,7 +211,11 @@ describe('createRefreshRotation — onRefreshToken', () => {
         client,
         scopes: [],
       })
-    ).toEqual({ subject: 'user-2', scopes: ['read'] });
+    ).toEqual({
+      subject: 'user-2',
+      scopes: ['read'],
+      familyId: expect.any(String),
+    });
   });
 
   test('rejects and sweeps an expired token', async () => {
@@ -260,7 +268,11 @@ describe('createRefreshRotation — onRefreshToken', () => {
         client,
         scopes: ['read'],
       })
-    ).toEqual({ subject: 'user-1', scopes: ['read'] });
+    ).toEqual({
+      subject: 'user-1',
+      scopes: ['read'],
+      familyId: expect.any(String),
+    });
   });
 
   test('rejects a refresh requesting scopes beyond those granted', async () => {

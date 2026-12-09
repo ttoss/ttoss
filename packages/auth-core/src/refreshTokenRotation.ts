@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 import { sha256Hex } from './hash';
 import type {
@@ -6,6 +6,7 @@ import type {
   OnRefreshTokenArgs,
   OnRefreshTokenResult,
   RefreshTokenStore,
+  StoredRefreshToken,
 } from './oauthServerTypes';
 
 /** Default refresh-token lifetime: 30 days. */
@@ -49,6 +50,23 @@ export interface RefreshRotationOptions {
    * SHA-256 (hex). The plaintext token is never stored.
    */
   hashToken?: (token: string) => string;
+  /**
+   * What a reuse revokes: every token of the `(clientId, subject)` owner, or
+   * only the presented token's family (one login session), leaving the
+   * owner's other sessions signed in. `'family'` needs `store.deleteByFamily`;
+   * a stored token without a family falls back to the owner.
+   * @default 'owner'
+   */
+  revokeOnReuse?: 'owner' | 'family';
+  /**
+   * Seconds after a token is spent during which presenting it again is
+   * approved, not treated as reuse: two tabs restoring one session from a
+   * shared cookie present the same token at once. The window counts from the
+   * first exchange. A token stolen and replayed inside it is not caught, so
+   * keep it to seconds. `0` turns it off.
+   * @default 0
+   */
+  reuseGraceSeconds?: number;
 }
 
 /** Arguments for {@link RefreshRotation.issue}. */
@@ -59,6 +77,11 @@ export interface IssueRefreshTokenArgs {
   subject: string;
   /** The scopes granted to the token. */
   scopes: string[];
+  /**
+   * The family to issue into: the one `onRefreshToken` returned, when rotating.
+   * Omit it to start a new family (a fresh login).
+   */
+  familyId?: string;
 }
 
 /** The refresh-rotation helpers returned by {@link createRefreshRotation}. */
@@ -113,14 +136,80 @@ export interface RefreshRotation {
  * });
  * ```
  */
+const assertOptions = (options: RefreshRotationOptions): void => {
+  const { reuseGraceSeconds = 0 } = options;
+  if (!Number.isFinite(reuseGraceSeconds) || reuseGraceSeconds < 0) {
+    throw new Error('reuseGraceSeconds must be a non-negative number.');
+  }
+  if (options.revokeOnReuse === 'family' && !options.store.deleteByFamily) {
+    throw new Error(
+      "revokeOnReuse 'family' needs a store implementing deleteByFamily."
+    );
+  }
+};
+
+/** How a spent token is told from a reuse, and what a reuse revokes. */
+const reuseHandling = (args: {
+  store: RefreshTokenStore;
+  revokeOnReuse: 'owner' | 'family';
+  reuseGraceSeconds: number;
+}) => {
+  const { store, revokeOnReuse, reuseGraceSeconds } = args;
+
+  const withinGrace = (consumedAt: number | undefined): boolean => {
+    return (
+      reuseGraceSeconds > 0 &&
+      consumedAt !== undefined &&
+      Date.now() - consumedAt <= reuseGraceSeconds * 1000
+    );
+  };
+
+  /** Reuse of a spent token signals theft or replay: revoke, then reject. */
+  const revoke = async (stored: StoredRefreshToken): Promise<undefined> => {
+    if (revokeOnReuse === 'family' && stored.familyId !== undefined) {
+      await store.deleteByFamily?.(stored.familyId);
+      return undefined;
+    }
+    await store.deleteByOwner({
+      clientId: stored.clientId,
+      subject: stored.subject,
+    });
+    return undefined;
+  };
+
+  /**
+   * Spend the token. Only the store's atomic answer counts: a concurrent
+   * refresh read it as live too, and whichever call loses the consume is a
+   * replay, unless the winner spent it inside the grace window.
+   */
+  const spend = async (stored: StoredRefreshToken): Promise<boolean> => {
+    if (stored.consumedAt !== undefined) {
+      return withinGrace(stored.consumedAt);
+    }
+    const consumed = await store.consume({
+      tokenHash: stored.tokenHash,
+      at: Date.now(),
+    });
+    if (consumed) {
+      return true;
+    }
+    return withinGrace((await store.get(stored.tokenHash))?.consumedAt);
+  };
+
+  return { withinGrace, revoke, spend };
+};
+
 export const createRefreshRotation = (
   options: RefreshRotationOptions
 ): RefreshRotation => {
+  assertOptions(options);
   const {
     store,
     refreshTokenTtl = DEFAULT_REFRESH_TOKEN_TTL,
     generateToken = defaultGenerateToken,
     hashToken = sha256Hex,
+    revokeOnReuse = 'owner',
+    reuseGraceSeconds = 0,
   } = options;
 
   const issue = async (args: IssueRefreshTokenArgs): Promise<string> => {
@@ -131,9 +220,16 @@ export const createRefreshRotation = (
       subject: args.subject,
       scopes: args.scopes,
       expiresAt: Date.now() + refreshTokenTtl * 1000,
+      familyId: args.familyId ?? randomUUID(),
     });
     return token;
   };
+
+  const { withinGrace, revoke, spend } = reuseHandling({
+    store,
+    revokeOnReuse,
+    reuseGraceSeconds,
+  });
 
   const onRefreshToken = async (
     args: OnRefreshTokenArgs
@@ -146,17 +242,8 @@ export const createRefreshRotation = (
       return undefined;
     }
 
-    // Reuse of a rotated token: revoke the whole chain for this owner.
-    const revokeChain = async (): Promise<undefined> => {
-      await store.deleteByOwner({
-        clientId: stored.clientId,
-        subject: stored.subject,
-      });
-      return undefined;
-    };
-
-    if (stored.consumedAt !== undefined) {
-      return revokeChain();
+    if (stored.consumedAt !== undefined && !withinGrace(stored.consumedAt)) {
+      return revoke(stored);
     }
 
     if (stored.expiresAt < Date.now()) {
@@ -178,18 +265,15 @@ export const createRefreshRotation = (
       scopes = args.scopes;
     }
 
-    /**
-     * Consume the token: rotation issues a fresh one via `issueTokens`. Only the
-     * store's atomic answer counts — a concurrent refresh with the same token
-     * read it as live too, and whichever call loses the consume is a replay.
-     */
-    const consumed = await store.consume({ tokenHash, at: Date.now() });
-
-    if (!consumed) {
-      return revokeChain();
+    if (!(await spend(stored))) {
+      return revoke(stored);
     }
 
-    return { subject: stored.subject, scopes };
+    return {
+      subject: stored.subject,
+      scopes,
+      ...(stored.familyId === undefined ? {} : { familyId: stored.familyId }),
+    };
   };
 
   return { issue, onRefreshToken };

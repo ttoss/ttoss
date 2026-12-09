@@ -182,6 +182,12 @@ export interface StoredRefreshToken {
    * and triggers revocation of the owner's whole token set.
    */
   consumedAt?: number;
+  /**
+   * The session the token belongs to: a login starts a family and every
+   * rotation stays in it. `createRefreshRotation` with `revokeOnReuse:
+   * 'family'` revokes it on reuse.
+   */
+  familyId?: string;
 }
 
 /**
@@ -222,6 +228,11 @@ export interface RefreshTokenStore {
     clientId: string;
     subject: string;
   }) => Promise<void> | void;
+  /**
+   * Remove every refresh token of a family. Needed only by
+   * `createRefreshRotation` with `revokeOnReuse: 'family'`.
+   */
+  deleteByFamily?: (familyId: string) => Promise<void> | void;
 }
 
 /**
@@ -333,6 +344,12 @@ export interface IssueTokensArgs {
    * `@ttoss/http-server-mcp`'s `resourceIndicator`) accept it.
    */
   resource?: string;
+  /**
+   * On a refresh, the family of the token it rotates, as `onRefreshToken`
+   * returned it: pass it to `RefreshRotation.issue` so the successor stays in
+   * the session.
+   */
+  familyId?: string;
 }
 
 /** The validated authorization request passed to the consent/login hook. */
@@ -394,7 +411,7 @@ export interface OnRefreshTokenArgs {
 
 /** Result of validating a refresh token. Return `undefined` to reject. */
 export type OnRefreshTokenResult =
-  { subject: string; scopes: string[] } | undefined;
+  { subject: string; scopes: string[]; familyId?: string } | undefined;
 
 /**
  * Built-in access-token minting with an asymmetric key, so an app needs no

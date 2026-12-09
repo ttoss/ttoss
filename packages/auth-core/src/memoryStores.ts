@@ -97,7 +97,7 @@ export const createMemoryPendingAuthorizationStore =
 
 /**
  * In-memory reference {@link RefreshTokenStore}. Backed by a `Map` keyed by the
- * token hash, with owner-scoped revocation for reuse detection. For tests and
+ * token hash, with owner- and family-scoped revocation for reuse detection. For tests and
  * local development only — production should persist tokens durably.
  */
 export const createMemoryRefreshTokenStore = (): RefreshTokenStore => {
@@ -123,6 +123,13 @@ export const createMemoryRefreshTokenStore = (): RefreshTokenStore => {
     deleteByOwner: ({ clientId, subject }) => {
       for (const [tokenHash, token] of tokens) {
         if (token.clientId === clientId && token.subject === subject) {
+          tokens.delete(tokenHash);
+        }
+      }
+    },
+    deleteByFamily: (familyId) => {
+      for (const [tokenHash, token] of tokens) {
+        if (token.familyId === familyId) {
           tokens.delete(tokenHash);
         }
       }

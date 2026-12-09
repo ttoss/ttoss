@@ -194,6 +194,7 @@ const handleRefreshTokenGrant = async (
     scopes: result.scopes,
     client,
     resource: options.resource,
+    ...(result.familyId === undefined ? {} : { familyId: result.familyId }),
   });
   return { status: 200, body: buildTokenResponse(tokens, result.scopes) };
 };
