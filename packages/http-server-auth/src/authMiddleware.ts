@@ -19,7 +19,14 @@ const tryJwt = (
   opts: JwtOptions,
   ctx: Context
 ): AuthenticatedUser | null => {
-  const payload = verifyJwt({ token, secret: opts.secret });
+  const payload = verifyJwt({
+    token,
+    secret: opts.secret,
+    audience: opts.audience,
+    issuer: opts.issuer,
+    typ: opts.typ,
+    clockToleranceSeconds: opts.clockToleranceSeconds,
+  });
   if (!payload) return null;
   if (opts.mapPayload)
     return opts.mapPayload(payload as Record<string, unknown>, ctx);

@@ -1,3 +1,4 @@
+import type { JwtClaimOptions } from '@ttoss/auth-core';
 import type { Context } from '@ttoss/http-server';
 
 export type AuthenticatedUser = {
@@ -8,6 +9,11 @@ export type AuthenticatedUser = {
 
 export type AuthStrategy = 'jwt' | 'apiToken' | 'system' | 'oauth';
 
+/**
+ * The HS256 `secret` plus the claims `verifyJwt` checks: `audience` and
+ * `issuer` are required (`null` opts out explicitly), `typ` and
+ * `clockToleranceSeconds` are optional.
+ */
 export type JwtOptions = {
   secret: string;
   /**
@@ -21,7 +27,7 @@ export type JwtOptions = {
     payload: Record<string, unknown>,
     ctx: Context
   ) => AuthenticatedUser | null;
-};
+} & JwtClaimOptions;
 
 export type ApiTokenOptions = {
   /**

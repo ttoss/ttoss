@@ -104,7 +104,11 @@ export interface RefreshRotation {
  * createOAuthHandlers({
  *   // …,
  *   issueTokens: async ({ subject, scopes, client }) => ({
- *     accessToken: signJwt({ sub: subject, scope: scopes.join(' ') }),
+ *     accessToken: signJwt({
+ *       payload: { sub: subject, scope: scopes.join(' ') },
+ *       secret,
+ *       expiresInSeconds: 3600,
+ *     }),
  *     refreshToken: await refresh.issue({ client, subject, scopes }),
  *     expiresIn: 3600,
  *   }),

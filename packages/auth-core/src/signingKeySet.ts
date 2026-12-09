@@ -1,4 +1,10 @@
-import { type JwtPayload, signJwt, verifyJwt } from './jwt';
+import {
+  type JwtClaimOptions,
+  type JwtExpiryArgs,
+  type JwtPayload,
+  signJwt,
+  verifyJwt,
+} from './jwt';
 import {
   assertSigningKey,
   type JsonWebKeySet,
@@ -33,16 +39,13 @@ export interface SigningKeySet {
    */
   jwks: () => JsonWebKeySet;
   /** Signs a JWT with the current signing key (`kid` in the header). */
-  sign: (args: {
-    payload: JwtPayload;
-    expiresInSeconds?: number;
-    typ?: string;
-  }) => string;
+  sign: (args: { typ?: string } & JwtExpiryArgs) => string;
   /**
    * Verifies a JWT against the published keys — a token signed by a retired
-   * key passes until that key leaves the JWKS. Returns `null` when invalid.
+   * key passes until that key leaves the JWKS — and its claims, as
+   * `verifyJwt` does. Returns `null` when invalid.
    */
-  verify: (token: string) => JwtPayload | null;
+  verify: (args: { token: string } & JwtClaimOptions) => JwtPayload | null;
 }
 
 /**
@@ -114,8 +117,8 @@ export const createSigningKeySet = (
     sign: (args) => {
       return signJwt({ ...args, key: signingKey });
     },
-    verify: (token) => {
-      return verifyJwt({ token, jwks: jwks() });
+    verify: (args) => {
+      return verifyJwt({ ...args, jwks: jwks() });
     },
   };
 };
