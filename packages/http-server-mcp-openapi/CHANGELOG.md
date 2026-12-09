@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.14.6](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-mcp-openapi%400.14.5...%40ttoss%2Fhttp-server-mcp-openapi%400.14.6) (2026-12-09)
+
+**Note:** Version bump only for package @ttoss/http-server-mcp-openapi
+
 ## 0.14.5 (2026-12-09)
 
 ### Bug Fixes
