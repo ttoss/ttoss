@@ -1,4 +1,11 @@
-import { hashApiToken, type JwtPayload, signJwt } from '@ttoss/auth-core';
+import {
+  type AsymmetricAlgorithm,
+  createSigningKeySet,
+  generateSigningKey,
+  hashApiToken,
+  type JwtPayload,
+  signJwt,
+} from '@ttoss/auth-core';
 import { App } from '@ttoss/http-server';
 import { authMiddleware } from 'src/authMiddleware';
 import type { AuthenticatedUser } from 'src/types';
@@ -129,6 +136,93 @@ describe('jwt strategy', () => {
     expect(res.body.user.method).toBe('GET');
   });
 });
+
+describe.each<AsymmetricAlgorithm>(['EdDSA', 'ES256'])(
+  'jwt strategy with a jwks (%s)',
+  (alg) => {
+    const keySet = createSigningKeySet({
+      keys: [generateSigningKey({ alg })],
+      retiredKeyTtl: 60,
+    });
+    const claims = { iss: jwtIssuer, aud: jwtAudience };
+    const signAsymmetric = (payload: JwtPayload) => {
+      return keySet.sign({
+        payload: { ...claims, ...payload },
+        expiresInSeconds: 60,
+      });
+    };
+    const get = (app: ReturnType<typeof makeApp>, token: string) => {
+      return request(app.callback())
+        .get('/')
+        .set('Authorization', `Bearer ${token}`);
+    };
+    const jwksJwt = {
+      jwks: keySet.jwks(),
+      audience: jwtAudience,
+      issuer: jwtIssuer,
+    };
+
+    test('authenticates a token signed by a published key', async () => {
+      const app = makeApp({ strategies: ['jwt'], jwt: jwksJwt });
+      const res = await get(app, signAsymmetric({ sub: 'user_1', id: 'x' }));
+      expect(res.status).toBe(200);
+      expect(res.body.user).toMatchObject({ id: 'user_1' });
+      expect(res.body.strategy).toBe('jwt');
+    });
+
+    test('resolves the key set per request, sync or async', async () => {
+      const sync = makeApp({
+        strategies: ['jwt'],
+        jwt: { ...jwksJwt, jwks: keySet.jwks },
+      });
+      const remote = makeApp({
+        strategies: ['jwt'],
+        jwt: {
+          ...jwksJwt,
+          jwks: async () => {
+            return keySet.jwks();
+          },
+        },
+      });
+      const token = signAsymmetric({ sub: 'user_1' });
+      expect((await get(sync, token)).status).toBe(200);
+      expect((await get(remote, token)).status).toBe(200);
+    });
+
+    test('rejects an HS256 token, an unknown key, and another audience', async () => {
+      const app = makeApp({ strategies: ['jwt'], jwt: jwksJwt });
+      const other = createSigningKeySet({
+        keys: [generateSigningKey({ alg })],
+        retiredKeyTtl: 60,
+      });
+      const tokens = [
+        signToken({ sub: 'user_1' }),
+        other.sign({
+          payload: { ...claims, sub: 'user_1' },
+          expiresInSeconds: 60,
+        }),
+        signAsymmetric({ sub: 'user_1', aud: 'https://other.example.com' }),
+      ];
+      for (const token of tokens) {
+        expect((await get(app, token)).status).toBe(401);
+      }
+    });
+
+    test('401 when the key set resolver fails', async () => {
+      const app = makeApp({
+        strategies: ['jwt'],
+        jwt: {
+          ...jwksJwt,
+          jwks: async () => {
+            throw new Error('jwks_uri unreachable');
+          },
+        },
+      });
+      const res = await get(app, signAsymmetric({ sub: 'user_1' }));
+      expect(res.status).toBe(401);
+    });
+  }
+);
 
 // apiToken strategy
 describe('apiToken strategy', () => {

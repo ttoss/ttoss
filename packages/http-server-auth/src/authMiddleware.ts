@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 
-import { hashApiToken, verifyJwt } from '@ttoss/auth-core';
+import { hashApiToken, type JwtPayload, verifyJwt } from '@ttoss/auth-core';
 import type { Context, Next } from '@ttoss/http-server';
 
 import { isOriginAllowed } from './origin';
@@ -32,19 +32,35 @@ const toUser = (args: {
   return { ...fields, id: String(payload.sub ?? '') };
 };
 
-const tryJwt = (
+const verifyJwtToken = async (
   token: string,
-  opts: JwtOptions,
-  ctx: Context
-): AuthenticatedUser | null => {
-  const payload = verifyJwt({
+  opts: JwtOptions
+): Promise<JwtPayload | null> => {
+  const claims = {
     token,
-    secret: opts.secret,
     audience: opts.audience,
     issuer: opts.issuer,
     typ: opts.typ,
     clockToleranceSeconds: opts.clockToleranceSeconds,
-  });
+  };
+  if (opts.jwks === undefined) {
+    return verifyJwt({ ...claims, secret: opts.secret });
+  }
+  try {
+    const jwks =
+      typeof opts.jwks === 'function' ? await opts.jwks() : opts.jwks;
+    return verifyJwt({ ...claims, jwks });
+  } catch {
+    return null;
+  }
+};
+
+const tryJwt = async (
+  token: string,
+  opts: JwtOptions,
+  ctx: Context
+): Promise<AuthenticatedUser | null> => {
+  const payload = await verifyJwtToken(token, opts);
   if (!payload) return null;
   return toUser({ payload, mapPayload: opts.mapPayload, ctx });
 };

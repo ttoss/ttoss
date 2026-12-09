@@ -1,4 +1,4 @@
-import type { JwtClaimOptions } from '@ttoss/auth-core';
+import type { JsonWebKeySet, JwtClaimOptions } from '@ttoss/auth-core';
 import type { Context } from '@ttoss/http-server';
 
 export type AuthenticatedUser = {
@@ -10,12 +10,35 @@ export type AuthenticatedUser = {
 export type AuthStrategy = 'jwt' | 'apiToken' | 'system' | 'oauth';
 
 /**
- * The HS256 `secret` plus the claims `verifyJwt` checks: `audience` and
- * `issuer` are required (`null` opts out explicitly), `typ` and
+ * The public keys an asymmetric token is verified against: a JWKS document, or
+ * a function returning one (sync or async), called per request so a rotated
+ * key set (`SigningKeySet.jwks`) or a cached remote `jwks_uri` stays current.
+ */
+export type JwtKeySet =
+  JsonWebKeySet | (() => JsonWebKeySet | Promise<JsonWebKeySet>);
+
+/** What the `jwt` strategy verifies a token against. */
+export type JwtKeyOptions =
+  | {
+      /** HS256 shared secret. */
+      secret: string;
+      jwks?: never;
+    }
+  | {
+      /**
+       * Public keys for `EdDSA` / `ES256` tokens; the header `kid` picks the
+       * key and the key fixes the algorithm. HS256 tokens are refused.
+       */
+      jwks: JwtKeySet;
+      secret?: never;
+    };
+
+/**
+ * The key (`secret` or `jwks`) plus the claims `verifyJwt` checks: `audience`
+ * and `issuer` are required (`null` opts out explicitly), `typ` and
  * `clockToleranceSeconds` are optional.
  */
 export type JwtOptions = {
-  secret: string;
   /**
    * Maps the verified payload to the user's fields; `null` rejects the token.
    * Defaults to the payload. `id` is always set to the token's `sub`, whatever
@@ -28,7 +51,8 @@ export type JwtOptions = {
     payload: Record<string, unknown>,
     ctx: Context
   ) => AuthenticatedUser | null;
-} & JwtClaimOptions;
+} & JwtClaimOptions &
+  JwtKeyOptions;
 
 export type ApiTokenOptions = {
   /**

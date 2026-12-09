@@ -61,6 +61,8 @@ export type {
   AuthenticatedUser,
   AuthMiddlewareOptions,
   AuthStrategy,
+  JwtKeyOptions,
+  JwtKeySet,
   JwtOptions,
   OAuthOptions,
   SystemOptions,
