@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.16.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-auth%400.15.0...%40ttoss%2Fhttp-server-auth%400.16.0) (2026-12-09)
+
+- fix(auth-core)!: redeem an authorization code once under concurrent token requests (#1506) ([0e83a7a](https://github.com/ttoss/ttoss/commit/0e83a7ae5eb866ede0ca7f2208068b70558b9e36)), closes [#1506](https://github.com/ttoss/ttoss/issues/1506)
+- refactor(auth-core)!: one sha256 helper, one constant-time compare and one postgres consent store (#1505) ([bd6a742](https://github.com/ttoss/ttoss/commit/bd6a742de46b21f40c77b8776ced95f42cb1468a)), closes [#1505](https://github.com/ttoss/ttoss/issues/1505)
+
+### BREAKING CHANGES
+
+- custom AuthCodeStore implementations must replace get
+  and delete with consume(code), which atomically removes the code and
+  returns it, or undefined if it is unknown or already redeemed.
+- removed buildAuthorizationServerMetadata and
+  Rfc8414Metadata (createOAuthHandlers' authorizationServerMetadata serves
+  the document), buildProtectedResourceMetadata and Rfc9728Metadata (use
+  protectedResourceMetadataDocument and ProtectedResourceMetadata), and
+  createPostgresConsentStore, CreatePostgresConsentStoreOptions and
+  ConsentStoreQuery (use @ttoss/auth-postgresdb's createConsentStore).
+  hashPassword takes `{ password, iterations? }` instead of
+  `(password, options?)`; comparePassword takes `{ password, storedHash }`
+  instead of `(password, storedHash)`.
+
 # [0.15.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-auth%400.14.0...%40ttoss%2Fhttp-server-auth%400.15.0) (2026-12-09)
 
 - fix(http-server-auth)!: the user id is always the verified token subject, and jwt verifies eddsa and es256 (#1504) ([8399a25](https://github.com/ttoss/ttoss/commit/8399a254b554101d7c8a7e41ace6d7c369c0099c)), closes [#1504](https://github.com/ttoss/ttoss/issues/1504)

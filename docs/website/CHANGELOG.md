@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [17.0.0](https://github.com/ttoss/ttoss/compare/%40docs%2Fwebsite%4016.0.0...%40docs%2Fwebsite%4017.0.0) (2026-12-09)
+
+- fix(auth-core)!: redeem an authorization code once under concurrent token requests (#1506) ([0e83a7a](https://github.com/ttoss/ttoss/commit/0e83a7ae5eb866ede0ca7f2208068b70558b9e36)), closes [#1506](https://github.com/ttoss/ttoss/issues/1506)
+
+### BREAKING CHANGES
+
+- custom AuthCodeStore implementations must replace get
+  and delete with consume(code), which atomically removes the code and
+  returns it, or undefined if it is unknown or already redeemed.
+
 # [16.0.0](https://github.com/ttoss/ttoss/compare/%40docs%2Fwebsite%4015.5.0...%40docs%2Fwebsite%4016.0.0) (2026-12-09)
 
 - feat(auth-core)!: verifyjwt enforces exp, nbf, aud, iss and typ; signjwt requires an expiry (#1500) ([dbdb5e4](https://github.com/ttoss/ttoss/commit/dbdb5e4e6b02d7aefd6105bf29781b71c288fd2a)), closes [#1500](https://github.com/ttoss/ttoss/issues/1500)
