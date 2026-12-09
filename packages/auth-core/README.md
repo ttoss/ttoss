@@ -33,20 +33,49 @@ if (isMatch && needsRehash(stored)) {
 ## JWT
 
 Sign and verify JWTs for self-hosted authentication, where the application
-owns the signing key. `verifyJwt` returns `null` for malformed, badly
-signed, or expired tokens. With a `secret`, tokens are HS256:
+owns the signing key. With a `secret`, tokens are HS256:
 
 ```ts
 import { signJwt, verifyJwt } from '@ttoss/auth-core';
 
 const token = signJwt({
-  payload: { sub: 'user_123', email: 'user@example.com' },
+  payload: {
+    sub: 'user_123',
+    iss: 'https://auth.example.com',
+    aud: 'https://api.example.com',
+  },
   secret: process.env.JWT_SECRET,
   expiresInSeconds: 60 * 60 * 24 * 7, // 7 days
 });
 
-const payload = verifyJwt({ token, secret: process.env.JWT_SECRET });
+const payload = verifyJwt({
+  token,
+  secret: process.env.JWT_SECRET,
+  audience: 'https://api.example.com',
+  issuer: 'https://auth.example.com',
+});
 ```
+
+`signJwt` needs an expiry: `expiresInSeconds`, or a numeric `exp` in the payload. It throws otherwise.
+
+`verifyJwt` returns the payload, or `null` when the token is malformed, badly signed, or fails a claim check:
+
+| Option                  | Required | Check                                                                                                                      |
+| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| —                       | —        | `exp` must be present and numeric, and not past; `nbf`, when present, must not be in the future.                           |
+| `audience`              | yes      | `string \| string[] \| null`. The token's `aud` (a string or an array) must name one of them. `null` skips the check.      |
+| `issuer`                | yes      | `string \| null`. The token's `iss` must equal it. `null` skips the check.                                                 |
+| `typ`                   | no       | The header `typ` must match, case-insensitively and ignoring an `application/` prefix (e.g. `at+jwt` for RFC 9068 tokens). |
+| `clockToleranceSeconds` | no       | Seconds of clock skew allowed on `exp` and `nbf`. Defaults to `0`, as in `jose`.                                           |
+
+`audience` and `issuer` are required rather than optional so a verifier cannot forget them: a caller that really accepts any audience or issuer writes `null`, visibly. A JavaScript caller that omits them gets `null` for every token.
+
+### Migrating from unchecked claims
+
+- Every `signJwt` call passes `expiresInSeconds` (or sets `payload.exp`); a token that never expires cannot be minted.
+- Every `verifyJwt` call passes `audience` and `issuer` — the values the tokens are minted with, or `null` to skip a check. Tokens already issued without `exp` stop verifying.
+- `keySet.verify(token)` is `keySet.verify({ token, audience, issuer })`, with the same options as `verifyJwt`.
+- `@ttoss/http-server-auth`'s `jwt` strategy takes the same options next to `secret`.
 
 A shared secret cannot be published, so anyone who verifies HS256 tokens can also mint them. When a third party verifies your tokens, sign with an asymmetric `key` (`EdDSA` / Ed25519 by default, or `ES256`) and hand out its public half as a JWKS. The header carries the key's `kid`, and `verifyJwt({ token, jwks })` picks the key by `kid` and takes the algorithm from the key, never from the token, so a token signed for one mode never passes the other.
 
@@ -66,10 +95,19 @@ const keySet = createSigningKeySet({
 });
 
 const token = keySet.sign({
-  payload: { sub: 'user_123' },
+  payload: {
+    sub: 'user_123',
+    iss: 'https://auth.example.com',
+    aud: 'https://api.example.com',
+  },
   expiresInSeconds: 3600,
 });
-const payload = verifyJwt({ token, jwks: keySet.jwks() });
+const payload = verifyJwt({
+  token,
+  jwks: keySet.jwks(),
+  audience: 'https://api.example.com',
+  issuer: 'https://auth.example.com',
+});
 ```
 
 `createSigningKeySet` handles rotation. Exactly one key has no `retiredAt`, and that one signs. To rotate, add a new key and set `retiredAt: Date.now()` on the old one. The retired key stays in `jwks()` (and keeps verifying) for `retiredKeyTtl` seconds, so live tokens survive the rotation, and then drops out on its own.

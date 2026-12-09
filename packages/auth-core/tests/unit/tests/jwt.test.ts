@@ -1,6 +1,7 @@
 import { signJwt, verifyJwt } from 'src/jwt';
 
 const secret = 'test-secret';
+const OPEN = { audience: null, issuer: null };
 
 test('it should sign and verify a token', () => {
   const token = signJwt({
@@ -11,7 +12,7 @@ test('it should sign and verify a token', () => {
 
   expect(token.split('.')).toHaveLength(3);
 
-  const payload = verifyJwt({ token, secret });
+  const payload = verifyJwt({ token, secret, ...OPEN });
 
   expect(payload).toMatchObject({
     sub: 'user_123',
@@ -22,18 +23,26 @@ test('it should sign and verify a token', () => {
 });
 
 test('it should reject a token signed with another secret', () => {
-  const token = signJwt({ payload: { sub: 'user_123' }, secret });
-  expect(verifyJwt({ token, secret: 'other-secret' })).toBeNull();
+  const token = signJwt({
+    payload: { sub: 'user_123' },
+    secret,
+    expiresInSeconds: 60,
+  });
+  expect(verifyJwt({ token, secret: 'other-secret', ...OPEN })).toBeNull();
 });
 
 test('it should reject a tampered payload', () => {
-  const token = signJwt({ payload: { sub: 'user_123' }, secret });
+  const token = signJwt({
+    payload: { sub: 'user_123' },
+    secret,
+    expiresInSeconds: 60,
+  });
   const [header, , signature] = token.split('.');
   const tamperedBody = Buffer.from(JSON.stringify({ sub: 'user_456' }))
     .toString('base64')
     .replace(/=+$/, '');
   const tampered = `${header}.${tamperedBody}.${signature}`;
-  expect(verifyJwt({ token: tampered, secret })).toBeNull();
+  expect(verifyJwt({ token: tampered, secret, ...OPEN })).toBeNull();
 });
 
 test('it should reject an expired token', () => {
@@ -42,18 +51,11 @@ test('it should reject an expired token', () => {
     secret,
     expiresInSeconds: -1,
   });
-  expect(verifyJwt({ token, secret })).toBeNull();
+  expect(verifyJwt({ token, secret, ...OPEN })).toBeNull();
 });
 
 test('it should reject malformed tokens', () => {
-  expect(verifyJwt({ token: 'not-a-jwt', secret })).toBeNull();
-  expect(verifyJwt({ token: 'a.b', secret })).toBeNull();
-  expect(verifyJwt({ token: 'a.b.c', secret })).toBeNull();
-});
-
-test('it should not expire tokens without expiresInSeconds', () => {
-  const token = signJwt({ payload: { sub: 'user_123' }, secret });
-  const payload = verifyJwt({ token, secret });
-  expect(payload?.exp).toBeUndefined();
-  expect(payload?.sub).toBe('user_123');
+  expect(verifyJwt({ token: 'not-a-jwt', secret, ...OPEN })).toBeNull();
+  expect(verifyJwt({ token: 'a.b', secret, ...OPEN })).toBeNull();
+  expect(verifyJwt({ token: 'a.b.c', secret, ...OPEN })).toBeNull();
 });

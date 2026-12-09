@@ -24,6 +24,8 @@ app.use(
 
     jwt: {
       secret: process.env.JWT_SECRET,
+      audience: 'https://api.example.com', // or null to skip the check
+      issuer: 'https://auth.example.com', // or null to skip the check
     },
 
     apiToken: {
@@ -76,7 +78,7 @@ router.get(
   '/me',
   requireAuth({
     strategies: ['jwt', 'apiToken'],
-    jwt: { secret: process.env.JWT_SECRET },
+    jwt: { secret: process.env.JWT_SECRET, audience, issuer },
     apiToken: { lookup },
   }),
   handler
@@ -89,7 +91,7 @@ router.get(
 app.use(
   authMiddleware({
     strategies: ['jwt'],
-    jwt: { secret: process.env.JWT_SECRET },
+    jwt: { secret: process.env.JWT_SECRET, audience, issuer },
     required: false, // unauthenticated requests pass through with ctx.state.user === undefined
   })
 );
@@ -117,7 +119,7 @@ type AuthenticatedUser = {
 1. Reads `Authorization: Bearer <token>`; missing header → 401 if `required`.
 2. If `allowedOrigins` is configured and the `Origin` header doesn't match → 403. Requests without an Origin header are never rejected.
 3. Tries each strategy in `strategies` order; first match wins.
-   - `jwt` — verifies HS256 JWT via `@ttoss/auth-core verifyJwt`; maps `sub`/`email` to user (override with `jwt.mapPayload(payload, ctx)`).
+   - `jwt` — verifies HS256 JWT via `@ttoss/auth-core verifyJwt`, which refuses a token without `exp`, with a future `nbf`, or whose `aud` / `iss` differ from `jwt.audience` / `jwt.issuer` (both required; `null` skips a check) or whose header `typ` differs from `jwt.typ` when set; `jwt.clockToleranceSeconds` allows clock skew. Maps `sub`/`email` to user (override with `jwt.mapPayload(payload, ctx)`).
    - `apiToken` — hashes the token (SHA-256) and calls `apiToken.lookup(hash, ctx)`.
    - `system` — constant-time comparison against `system.secret`.
    - `oauth` — verifies an OAuth provider's Bearer token via `oauth.verify(token, ctx)` (wrap Cognito/Auth0/your own verifier); maps the payload to the user (claims like `scope` are preserved on `ctx.state.user`). A verified token missing an `oauth.requiredScopes` entry yields `403`.
@@ -157,7 +159,9 @@ app.use(
 );
 
 // Mount after, so the sign-in routes stay reachable without a token.
-app.use(authMiddleware({ strategies: ['jwt'], jwt: { secret } }));
+app.use(
+  authMiddleware({ strategies: ['jwt'], jwt: { secret, audience, issuer } })
+);
 ```
 
 Every route is a `POST`, link redemptions included: the token arrives in the body

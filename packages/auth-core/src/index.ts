@@ -44,6 +44,8 @@ export {
 } from './encryption';
 export { comparePassword, hashPassword, needsRehash } from './hash';
 export {
+  type JwtClaimOptions,
+  type JwtExpiryArgs,
   type JwtPayload,
   type JwtSigningKeyArgs,
   type JwtVerificationKeyArgs,
