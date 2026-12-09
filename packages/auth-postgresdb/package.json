@@ -33,6 +33,7 @@
     "test": "jest --projects tests/unit"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.1",
     "@ttoss/auth-core": "workspace:^",
     "@ttoss/config": "workspace:^",
     "@ttoss/postgresdb": "workspace:^",

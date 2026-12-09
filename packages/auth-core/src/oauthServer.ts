@@ -104,9 +104,8 @@ const handleAuthorizationCodeGrant = async (
     return oauthError(400, 'invalid_request', 'code is required');
   }
 
-  const stored = await authCodeStore.get(code);
-  // Always consume the code so it cannot be replayed, even on failure.
-  await authCodeStore.delete(code);
+  // Consumed before any check, so a failed exchange still burns the code.
+  const stored = await authCodeStore.consume(code);
 
   if (!stored) {
     return oauthError(

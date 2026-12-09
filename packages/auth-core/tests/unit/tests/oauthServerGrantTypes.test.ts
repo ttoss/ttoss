@@ -29,10 +29,9 @@ const build = (options: Partial<OAuthServerOptions> = {}) => {
     clientStore: createClientStore(),
     authCodeStore: {
       save: () => {},
-      get: () => {
+      consume: () => {
         return undefined;
       },
-      delete: () => {},
     },
     issueTokens: () => {
       return { accessToken: 'access-token-value' };

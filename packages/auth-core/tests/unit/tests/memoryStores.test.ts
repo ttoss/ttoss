@@ -47,7 +47,7 @@ describe('createMemoryClientStore', () => {
 });
 
 describe('createMemoryAuthCodeStore', () => {
-  test('saves, reads, and deletes codes', async () => {
+  test('consume returns a saved code once', async () => {
     const store = createMemoryAuthCodeStore();
     const code = {
       code: 'abc',
@@ -59,9 +59,8 @@ describe('createMemoryAuthCodeStore', () => {
       expiresAt: Date.now() + 1000,
     };
     await store.save(code);
-    expect(await store.get('abc')).toEqual(code);
-    await store.delete('abc');
-    expect(await store.get('abc')).toBeUndefined();
+    expect(await store.consume('abc')).toEqual(code);
+    expect(await store.consume('abc')).toBeUndefined();
   });
 });
 

@@ -51,11 +51,10 @@ const createAuthCodeStore = () => {
     save: (c: { code: string }) => {
       codes.set(c.code, c);
     },
-    get: (c: string) => {
-      return codes.get(c);
-    },
-    delete: (c: string) => {
+    consume: (c: string) => {
+      const stored = codes.get(c);
       codes.delete(c);
+      return stored;
     },
   };
 };
