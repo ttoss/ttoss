@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 0.9.0 (2026-12-09)
+
+### Features
+
+- **iam:** add @ttoss/iam, policy-based access control ([#1485](https://github.com/ttoss/ttoss/issues/1485)) ([907c74c](https://github.com/ttoss/ttoss/commit/907c74c306717a2c35a822db9268c24f20054d34))
+- **ids:** custom alphabets and inner underscores in public id prefixes ([#1496](https://github.com/ttoss/ttoss/issues/1496)) ([da38f4d](https://github.com/ttoss/ttoss/commit/da38f4dc366ad2b45c17c9a8739228b05e364ca0))
+
 ## 0.8.1 (2026-11-16)
 
 **Note:** Version bump only for package @ttoss/ids
