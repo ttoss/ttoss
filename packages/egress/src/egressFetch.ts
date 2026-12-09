@@ -7,7 +7,11 @@ import {
 } from 'undici';
 
 import { type EgressAllowlist, EMPTY_ALLOWLIST } from './allowlist';
-import { checkDestination, DEFAULT_NOUN } from './assertEgressAllowed';
+import {
+  checkDestination,
+  DEFAULT_NOUN,
+  type EgressUnresolved,
+} from './assertEgressAllowed';
 import {
   EgressBlockedError,
   type EgressRedaction,
@@ -57,6 +61,12 @@ export type EgressFetchOptions = {
   credentialHeaders?: readonly string[];
   /** Headers dropped on every redirect, to any origin. */
   strippedOnEveryRedirect?: readonly string[];
+  /**
+   * A host resolving to no address before the request: `refuse` (default),
+   * or `connect` to send it through the egress agent, whose lookup refuses
+   * it unless it resolves to allowed addresses by then.
+   */
+  unresolved?: EgressUnresolved;
   /**
    * The `fetch` each hop runs on; default undici's. A global `fetch` must
    * come from a Node whose bundled undici accepts this package's `Agent`.
@@ -123,6 +133,23 @@ const findRefusal = (error: unknown): EgressBlockedError | undefined => {
   return undefined;
 };
 
+/** A transport failure carrying a connect-time refusal, as that refusal. */
+const refusedAtConnect = (args: {
+  error: unknown;
+  noun: string;
+  url: string;
+}): unknown => {
+  const refusal = findRefusal(args.error);
+  if (!refusal) return args.error;
+  return new EgressBlockedError({
+    reason: refusal.reason,
+    message: `${args.noun} ${refusal.message}`,
+    host: refusal.host,
+    url: args.url,
+    address: refusal.address,
+  });
+};
+
 /**
  * A `fetch` that checks the URL and every redirect hop, and checks the
  * dialled address again at connect. Redirects are followed here, since
@@ -140,22 +167,19 @@ export const egressFetch = (options: EgressFetchOptions = {}): EgressFetch => {
     url: string;
     init: RequestInit;
   }): Promise<Response> => {
-    const pin = await checkDestination({ url: args.url, allowlist, noun });
+    const pin = await checkDestination({
+      url: args.url,
+      allowlist,
+      noun,
+      unresolved: options.unresolved ?? 'refuse',
+    });
     options.onRequest?.();
     if (!pin) return transport(args.url, args.init);
     agent ??= createEgressAgent({ allowlist });
     try {
       return await transport(args.url, { ...args.init, dispatcher: agent });
     } catch (error) {
-      const refusal = findRefusal(error);
-      if (!refusal) throw error;
-      throw new EgressBlockedError({
-        reason: refusal.reason,
-        message: `${noun} ${refusal.message}`,
-        host: refusal.host,
-        url: args.url,
-        address: refusal.address,
-      });
+      throw refusedAtConnect({ error, noun, url: args.url });
     }
   };
 

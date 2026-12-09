@@ -92,6 +92,12 @@ const checkShape = (args: {
 };
 
 /**
+ * What a name resolving to no address gets: refused, or left to the
+ * connect-time lookup, which only an attached egress agent runs.
+ */
+export type EgressUnresolved = 'refuse' | 'connect';
+
+/**
  * Throws unless every address `url` resolves to is allowed. Answers whether
  * the connection still has to be checked at connect: the verdict rests on DNS.
  */
@@ -99,6 +105,7 @@ export const checkDestination = async (args: {
   url: string;
   allowlist: EgressAllowlist;
   noun: string;
+  unresolved: EgressUnresolved;
   lookup?: EgressResolver;
 }): Promise<boolean> => {
   const { url, allowlist, noun } = args;
@@ -113,6 +120,7 @@ export const checkDestination = async (args: {
     addresses = [];
   }
   if (addresses.length === 0) {
+    if (args.unresolved === 'connect') return true;
     throw new EgressBlockedError({
       reason: 'unresolved',
       message: `${noun} host "${hostname}" could not be resolved.`,
@@ -153,6 +161,7 @@ export const assertEgressAllowed = async (args: {
       url: args.url,
       allowlist: args.allowlist ?? EMPTY_ALLOWLIST,
       noun: args.noun ?? DEFAULT_NOUN,
+      unresolved: 'refuse',
       lookup: args.lookup,
     });
   } catch (error) {
