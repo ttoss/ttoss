@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.2](https://github.com/ttoss/ttoss/compare/%40ttoss%2Foauth-client%400.10.1...%40ttoss%2Foauth-client%400.10.2) (2026-12-09)
+
+### Bug Fixes
+
+- **oauth-client:** send no scope when buildAuthUrl gets an empty one ([#1508](https://github.com/ttoss/ttoss/issues/1508)) ([55b8d27](https://github.com/ttoss/ttoss/commit/55b8d27754b667e435487e44c59be5c2cd8e4bcd))
+
 ## [0.10.1](https://github.com/ttoss/ttoss/compare/%40ttoss%2Foauth-client%400.10.0...%40ttoss%2Foauth-client%400.10.1) (2026-12-09)
 
 **Note:** Version bump only for package @ttoss/oauth-client

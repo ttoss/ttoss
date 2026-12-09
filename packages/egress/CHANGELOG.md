@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.3.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fegress%400.2.0...%40ttoss%2Fegress%400.3.0) (2026-12-09)
+
+### Features
+
+- **egress:** leave an unresolved name to the connect-time check on request ([#1507](https://github.com/ttoss/ttoss/issues/1507)) ([da50d3e](https://github.com/ttoss/ttoss/commit/da50d3e4bb57cb59e7eec280a5308a66794066bc))
+
 # [0.2.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fegress%400.1.0...%40ttoss%2Fegress%400.2.0) (2026-12-09)
 
 ### Features
