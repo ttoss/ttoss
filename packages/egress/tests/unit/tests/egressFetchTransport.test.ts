@@ -1,4 +1,8 @@
-import { egressFetch, parseEgressAllowlist } from 'src/index';
+import {
+  egressFetch,
+  type EgressTransport,
+  parseEgressAllowlist,
+} from 'src/index';
 import { Agent, fetch as undiciFetch } from 'undici';
 
 import { answerDns, closeServer, refusal, startServer } from './helpers';
@@ -150,6 +154,43 @@ describe('egressFetch on an injected fetch', () => {
     } finally {
       await closeServer(server);
     }
+  });
+});
+
+describe('egressFetch on the global fetch', () => {
+  // Node's built-in fetch re-creates the lookup's error in its own realm, so
+  // the refusal is no longer an `EgressBlockedError` by the time it surfaces.
+  const globalFetch: EgressTransport = (input, init) => {
+    return globalThis.fetch(input, init);
+  };
+
+  test('surfaces a refusal at connect as an EgressBlockedError', async () => {
+    let reached = false;
+    const { server, port } = await startServer((_req, res) => {
+      reached = true;
+      res.end('SECRET');
+    });
+    answerDns({ checked: '93.184.216.34', connected: '127.0.0.1' });
+    try {
+      const error = await refusal(
+        egressFetch({ fetch: globalFetch })(`http://rebind.example:${port}/`)
+      );
+      expect(error.reason).toBe('non_public_address');
+      expect(error.address).toBe('127.0.0.1');
+      expect(reached).toBe(false);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  test('surfaces an unresolved name at connect as an EgressBlockedError', async () => {
+    answerDns({ checked: null, connected: null });
+    const error = await refusal(
+      egressFetch({ fetch: globalFetch, unresolved: 'connect' })(
+        'http://gone.example/'
+      )
+    );
+    expect(error.reason).toBe('unresolved');
   });
 });
 

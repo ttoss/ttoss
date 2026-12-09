@@ -1,4 +1,7 @@
+import type { LookupFunction } from 'node:net';
+
 import {
+  Agent,
   type Dispatcher,
   fetch as undiciFetch,
   Headers,
@@ -17,7 +20,7 @@ import {
   type EgressRedaction,
   redactEgressError,
 } from './errors';
-import { createEgressAgent } from './lookup';
+import { createEgressLookup } from './lookup';
 
 export const DEFAULT_MAX_REDIRECTS = 5;
 
@@ -124,23 +127,36 @@ const redirectTarget = (args: {
   }
 };
 
-const findRefusal = (error: unknown): EgressBlockedError | undefined => {
-  let current: unknown = error;
-  while (current instanceof Error) {
-    if (current instanceof EgressBlockedError) return current;
-    current = current.cause;
-  }
-  return undefined;
+/**
+ * The egress agent, recording each hostname's connect-time refusal: the
+ * transport wraps the lookup's error, and Node's built-in `fetch` re-creates
+ * it in its own realm, where `instanceof EgressBlockedError` no longer holds.
+ */
+const recordingAgent = (
+  allowlist: EgressAllowlist
+): { agent: EgressDispatcher; refused: Map<string, EgressBlockedError> } => {
+  const refused = new Map<string, EgressBlockedError>();
+  const lookup = createEgressLookup({ allowlist });
+  const recording: LookupFunction = (hostname, options, callback) => {
+    lookup(hostname, options, (error, ...answer) => {
+      if (error instanceof EgressBlockedError) refused.set(hostname, error);
+      callback(error, ...answer);
+    });
+  };
+  return { agent: new Agent({ connect: { lookup: recording } }), refused };
 };
 
 /** A transport failure carrying a connect-time refusal, as that refusal. */
 const refusedAtConnect = (args: {
   error: unknown;
+  refused: Map<string, EgressBlockedError>;
   noun: string;
   url: string;
 }): unknown => {
-  const refusal = findRefusal(args.error);
+  const { hostname } = new URL(args.url);
+  const refusal = args.refused.get(hostname);
   if (!refusal) return args.error;
+  args.refused.delete(hostname);
   return new EgressBlockedError({
     reason: refusal.reason,
     message: `${args.noun} ${refusal.message}`,
@@ -148,6 +164,29 @@ const refusedAtConnect = (args: {
     url: args.url,
     address: refusal.address,
   });
+};
+
+/** Sends through the egress agent; a refusal at connect surfaces as itself. */
+const sendPinned = async (args: {
+  url: string;
+  init: RequestInit;
+  pinned: ReturnType<typeof recordingAgent>;
+  transport: EgressTransport;
+  noun: string;
+}): Promise<Response> => {
+  try {
+    return await args.transport(args.url, {
+      ...args.init,
+      dispatcher: args.pinned.agent,
+    });
+  } catch (error) {
+    throw refusedAtConnect({
+      error,
+      refused: args.pinned.refused,
+      noun: args.noun,
+      url: args.url,
+    });
+  }
 };
 
 /**
@@ -161,7 +200,7 @@ export const egressFetch = (options: EgressFetchOptions = {}): EgressFetch => {
   const noun = options.noun ?? DEFAULT_NOUN;
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   const transport = options.fetch ?? undiciFetch;
-  let agent: EgressDispatcher | undefined;
+  let pinned: ReturnType<typeof recordingAgent> | undefined;
 
   const send = async (args: {
     url: string;
@@ -175,12 +214,8 @@ export const egressFetch = (options: EgressFetchOptions = {}): EgressFetch => {
     });
     options.onRequest?.();
     if (!pin) return transport(args.url, args.init);
-    agent ??= createEgressAgent({ allowlist });
-    try {
-      return await transport(args.url, { ...args.init, dispatcher: agent });
-    } catch (error) {
-      throw refusedAtConnect({ error, noun, url: args.url });
-    }
+    pinned ??= recordingAgent(allowlist);
+    return sendPinned({ ...args, pinned, transport, noun });
   };
 
   const follow = async (args: {
