@@ -36,7 +36,14 @@ describe.each(['EdDSA', 'ES256'] as const)('%s keys', (alg) => {
       Buffer.from(token.split('.')[0], 'base64url').toString()
     );
     expect(header).toEqual({ alg, typ: 'JWT', kid: key.kid });
-    expect(verifyJwt({ token, jwks })).toMatchObject({ sub: 'user-1' });
+    expect(
+      verifyJwt({
+        token,
+        jwks,
+        audience: null,
+        issuer: 'https://issuer.example.com',
+      })
+    ).toMatchObject({ sub: 'user-1' });
 
     const { payload } = await jwtVerify(token, createLocalJWKSet(jwks), {
       issuer: 'https://issuer.example.com',
@@ -76,51 +83,64 @@ test('only Ed25519 and P-256 map to an algorithm', () => {
 });
 
 describe('verifyJwt with a JWKS', () => {
+  const OPEN = { audience: null, issuer: null };
   const key = generateSigningKey({ alg: 'EdDSA' });
   const jwks = { keys: [toPublicJwk(key)] };
 
   test('rejects a token whose kid is not published', () => {
     const other = generateSigningKey({ alg: 'EdDSA' });
-    const token = signJwt({ payload: { sub: 'u' }, key: other });
-    expect(verifyJwt({ token, jwks })).toBeNull();
+    const token = signJwt({
+      payload: { sub: 'u' },
+      key: other,
+      expiresInSeconds: 60,
+    });
+    expect(verifyJwt({ token, jwks, ...OPEN })).toBeNull();
   });
 
   test('rejects an HS256 token, and an asymmetric token checked against a secret', () => {
-    const hs = signJwt({ payload: { sub: 'u' }, secret: 'shared' });
-    expect(verifyJwt({ token: hs, jwks })).toBeNull();
+    const hs = signJwt({
+      payload: { sub: 'u' },
+      secret: 'shared',
+      expiresInSeconds: 60,
+    });
+    expect(verifyJwt({ token: hs, jwks, ...OPEN })).toBeNull();
 
-    const asym = signJwt({ payload: { sub: 'u' }, key });
-    expect(verifyJwt({ token: asym, secret: 'shared' })).toBeNull();
+    const asym = signJwt({ payload: { sub: 'u' }, key, expiresInSeconds: 60 });
+    expect(verifyJwt({ token: asym, secret: 'shared', ...OPEN })).toBeNull();
   });
 
   test('rejects a header alg that disagrees with the published key', () => {
-    const token = signJwt({ payload: { sub: 'u' }, key });
+    const token = signJwt({ payload: { sub: 'u' }, key, expiresInSeconds: 60 });
     const [, body, signature] = token.split('.');
     const forgedHeader = Buffer.from(
       JSON.stringify({ alg: 'ES256', typ: 'JWT', kid: key.kid })
     ).toString('base64url');
 
     expect(
-      verifyJwt({ token: `${forgedHeader}.${body}.${signature}`, jwks })
+      verifyJwt({
+        token: `${forgedHeader}.${body}.${signature}`,
+        jwks,
+        ...OPEN,
+      })
     ).toBeNull();
   });
 
   test('rejects a tampered payload and an expired token', () => {
-    const token = signJwt({ payload: { sub: 'u' }, key });
+    const token = signJwt({ payload: { sub: 'u' }, key, expiresInSeconds: 60 });
     const [header, , signature] = token.split('.');
     const body = Buffer.from(JSON.stringify({ sub: 'admin' })).toString(
       'base64url'
     );
-    expect(verifyJwt({ token: `${header}.${body}.${signature}`, jwks })).toBe(
-      null
-    );
+    expect(
+      verifyJwt({ token: `${header}.${body}.${signature}`, jwks, ...OPEN })
+    ).toBe(null);
 
     const expired = signJwt({
       payload: { sub: 'u' },
       key,
       expiresInSeconds: -1,
     });
-    expect(verifyJwt({ token: expired, jwks })).toBeNull();
+    expect(verifyJwt({ token: expired, jwks, ...OPEN })).toBeNull();
   });
 
   test('refuses a JWK whose declared alg disagrees with its material', () => {
@@ -129,7 +149,12 @@ describe('verifyJwt with a JWKS', () => {
   });
 
   test('writes a custom typ', () => {
-    const token = signJwt({ payload: {}, key, typ: 'at+jwt' });
+    const token = signJwt({
+      payload: {},
+      key,
+      typ: 'at+jwt',
+      expiresInSeconds: 60,
+    });
     const header = JSON.parse(
       Buffer.from(token.split('.')[0], 'base64url').toString()
     );

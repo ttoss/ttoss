@@ -181,8 +181,10 @@ router.post('/social/tiktok/internal-token', async (ctx) => {
   const claims = verifyJwt({
     token: auth,
     secret: process.env.SERVICE_JWT_SECRET!,
+    audience: 'internal',
+    issuer: null,
   });
-  if (!claims || claims.aud !== 'internal') {
+  if (!claims) {
     ctx.status = 401;
     return;
   }
