@@ -1,6 +1,6 @@
 {
   "name": "@ttoss/egress",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Public-internet-only guard for server-side requests to tenant-chosen URLs",
   "keywords": [
     "egress",

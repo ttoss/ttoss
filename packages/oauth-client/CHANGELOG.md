@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.10.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Foauth-client%400.9.1...%40ttoss%2Foauth-client%400.10.0) (2026-12-09)
+
+### Bug Fixes
+
+- **oauth-client:** exchange a code without a redirect uri ([#1501](https://github.com/ttoss/ttoss/issues/1501)) ([2ab81d1](https://github.com/ttoss/ttoss/commit/2ab81d15f5f35722e8bdd5e33469d35da181a7d6))
+
+### Features
+
+- **http-server-mcp:** apicall runs on an injected fetch ([#1503](https://github.com/ttoss/ttoss/issues/1503)) ([ad8c408](https://github.com/ttoss/ttoss/commit/ad8c408215a5c252fa147e1e100d283b9d037008))
+
 ## [0.9.1](https://github.com/ttoss/ttoss/compare/%40ttoss%2Foauth-client%400.9.0...%40ttoss%2Foauth-client%400.9.1) (2026-12-09)
 
 **Note:** Version bump only for package @ttoss/oauth-client

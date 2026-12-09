@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.48.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-mcp%400.47.6...%40ttoss%2Fhttp-server-mcp%400.48.0) (2026-12-09)
+
+### Features
+
+- **auth-core:** oidc verifier takes a jwks uri, an audience and an injected fetch ([#1498](https://github.com/ttoss/ttoss/issues/1498)) ([c63f74d](https://github.com/ttoss/ttoss/commit/c63f74db9233b1d8a589c3e989c4ba04f4b72fa6))
+- **http-server-mcp:** apicall runs on an injected fetch ([#1503](https://github.com/ttoss/ttoss/issues/1503)) ([ad8c408](https://github.com/ttoss/ttoss/commit/ad8c408215a5c252fa147e1e100d283b9d037008))
+
 ## [0.47.6](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-mcp%400.47.5...%40ttoss%2Fhttp-server-mcp%400.47.6) (2026-12-09)
 
 **Note:** Version bump only for package @ttoss/http-server-mcp

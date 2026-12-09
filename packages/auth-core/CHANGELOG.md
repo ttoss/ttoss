@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.32.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fauth-core%400.31.0...%40ttoss%2Fauth-core%400.32.0) (2026-12-09)
+
+### Bug Fixes
+
+- **auth-core:** answer invalid_client on a malformed basic header ([#1499](https://github.com/ttoss/ttoss/issues/1499)) ([828667e](https://github.com/ttoss/ttoss/commit/828667e4e121d976a747efa6483c4f53ee372c92))
+
+### Features
+
+- **auth-core:** oidc verifier takes a jwks uri, an audience and an injected fetch ([#1498](https://github.com/ttoss/ttoss/issues/1498)) ([c63f74d](https://github.com/ttoss/ttoss/commit/c63f74db9233b1d8a589c3e989c4ba04f4b72fa6))
+
 # [0.31.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fauth-core%400.30.0...%40ttoss%2Fauth-core%400.31.0) (2026-12-09)
 
 - feat(auth-core)!: verifyjwt enforces exp, nbf, aud, iss and typ; signjwt requires an expiry (#1500) ([dbdb5e4](https://github.com/ttoss/ttoss/commit/dbdb5e4e6b02d7aefd6105bf29781b71c288fd2a)), closes [#1500](https://github.com/ttoss/ttoss/issues/1500)

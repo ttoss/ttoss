@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.15.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-auth%400.14.0...%40ttoss%2Fhttp-server-auth%400.15.0) (2026-12-09)
+
+- fix(http-server-auth)!: the user id is always the verified token subject, and jwt verifies eddsa and es256 (#1504) ([8399a25](https://github.com/ttoss/ttoss/commit/8399a254b554101d7c8a7e41ace6d7c369c0099c)), closes [#1504](https://github.com/ttoss/ttoss/issues/1504)
+
+### Bug Fixes
+
+- **auth-core:** answer invalid_client on a malformed basic header ([#1499](https://github.com/ttoss/ttoss/issues/1499)) ([828667e](https://github.com/ttoss/ttoss/commit/828667e4e121d976a747efa6483c4f53ee372c92))
+
+### BREAKING CHANGES
+
+- a `jwt.mapPayload` or `oauth.mapPayload` result no longer
+  sets `id`; it is always the token's `sub`. Put an application id under another field.
+
 # [0.14.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-auth%400.13.6...%40ttoss%2Fhttp-server-auth%400.14.0) (2026-12-09)
 
 - feat(auth-core)!: verifyjwt enforces exp, nbf, aud, iss and typ; signjwt requires an expiry (#1500) ([dbdb5e4](https://github.com/ttoss/ttoss/commit/dbdb5e4e6b02d7aefd6105bf29781b71c288fd2a)), closes [#1500](https://github.com/ttoss/ttoss/issues/1500)

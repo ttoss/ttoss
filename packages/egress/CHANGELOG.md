@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.2.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fegress%400.1.0...%40ttoss%2Fegress%400.2.0) (2026-12-09)
+
+### Features
+
+- **egress:** egressfetch can leave redirects to the caller and run on an injected fetch ([#1502](https://github.com/ttoss/ttoss/issues/1502)) ([2994ef0](https://github.com/ttoss/ttoss/commit/2994ef05303d4090a9e476be99f805a78d2d4f15))
+
 # 0.1.0 (2026-12-09)
 
 ### Features
