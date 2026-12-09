@@ -123,22 +123,47 @@ Google, …), use `@ttoss/auth-core/oidc` — see [OIDC](#oidc) below.
 `createOidcVerifier` builds a token verifier for any OIDC provider with no
 manual JWKS wiring: it fetches the provider's `/.well-known/openid-configuration`
 document to discover its signing keys, caches them, handles key rotation
-transparently, and verifies the token's signature, issuer, and expiry.
+transparently, and verifies the token's signature, issuer, expiry and, when
+`audience` is given, audience.
 
 ```ts
 import { createOidcVerifier } from '@ttoss/auth-core/oidc';
 
 const verifyToken = createOidcVerifier({
   issuer: 'https://login.microsoftonline.com/<tenant>/v2.0',
+  audience: 'api://my-api',
 });
 
 const payload = await verifyToken(bearerToken);
 ```
 
-Audience / resource-indicator validation is intentionally left to the
-caller — the expected audience is a property of the resource server, not the
-identity provider. When wiring this into `@ttoss/http-server-mcp`, pass
-`resourceIndicator` alongside `verifyToken`:
+| Option     | Default            | Meaning                                                                |
+| ---------- | ------------------ | ---------------------------------------------------------------------- |
+| `issuer`   | required           | The token's `iss` must match it exactly; discovery starts from it      |
+| `jwksUri`  | discovered         | The provider's JWKS endpoint; when given, no discovery request is made |
+| `audience` | none               | The token's `aud` must contain this value (or one of these values)     |
+| `fetch`    | the global `fetch` | Makes the discovery and the JWKS requests                              |
+
+When the issuer is configured by a tenant, pass a `fetch` that refuses private
+and internal addresses, such as `egressFetch` from `@ttoss/egress`. A refused
+request fails verification, and the next call retries discovery:
+
+```ts
+import { createOidcVerifier } from '@ttoss/auth-core/oidc';
+import { egressFetch } from '@ttoss/egress';
+
+const verifyToken = createOidcVerifier({
+  issuer: tenant.oidcIssuer,
+  audience: 'https://api.example.com',
+  fetch: egressFetch({ noun: 'OIDC issuer' }),
+});
+```
+
+`discoverOidcConfiguration({ issuer, fetch })` returns the discovery document
+alone (`issuer`, `jwksUri`, `authorizationEndpoint`, `tokenEndpoint`).
+
+When wiring this into `@ttoss/http-server-mcp`, pass `resourceIndicator`
+alongside `verifyToken`:
 
 ```ts
 import { createOidcVerifier } from '@ttoss/auth-core/oidc';

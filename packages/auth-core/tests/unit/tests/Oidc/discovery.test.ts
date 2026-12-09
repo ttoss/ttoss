@@ -102,4 +102,24 @@ describe('discoverOidcConfiguration', () => {
       discoverOidcConfiguration('https://example.com')
     ).rejects.toThrow('missing "jwks_uri"');
   });
+
+  test('requests the discovery document through an injected fetch', async () => {
+    global.fetch = jest.fn() as never;
+    const fetch = jest
+      .fn()
+      .mockResolvedValue(
+        Response.json({ jwks_uri: 'https://example.com/keys' })
+      );
+
+    const doc = await discoverOidcConfiguration({
+      issuer: 'https://example.com',
+      fetch,
+    });
+
+    expect(fetch).toHaveBeenCalledWith(
+      'https://example.com/.well-known/openid-configuration'
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(doc.jwksUri).toBe('https://example.com/keys');
+  });
 });
