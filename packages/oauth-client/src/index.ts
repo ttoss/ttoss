@@ -17,6 +17,8 @@ export {
   type FindExpiringTokensOptions,
 } from './tokens';
 export {
+  type OAuthFetch,
+  type OAuthFetchResponse,
   type OAuthProvider,
   type ProviderParamOverrides,
   type TokenEndpointAuthMethod,
