@@ -57,6 +57,11 @@ const tokens = await client.exchangeCode({
 });
 ```
 
+`exchangeCode` sends `redirect_uri` only when given `redirectUri`, which must
+be the one the authorization request carried. Omit it for a code whose
+authorization request named none, such as a GitHub App installation callback:
+GitHub refuses a `redirect_uri` the code was not issued for.
+
 `extraParams` on `buildAuthUrl` adds provider-specific query parameters; a
 standard parameter (`client_id`, `response_type`, `redirect_uri`, `scope`,
 `state`, the PKCE pair) always wins over one of the same name.
