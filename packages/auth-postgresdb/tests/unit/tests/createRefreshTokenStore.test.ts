@@ -9,6 +9,7 @@ type Row = {
   subject: string;
   scopes: string[];
   expiresAt: Date;
+  familyId: string | null;
   consumedAt: Date | null;
 };
 
@@ -96,6 +97,7 @@ test('writes a live token with a null consumedAt column', async () => {
     subject: 'user-1',
     scopes: ['mcp:access'],
     expiresAt: new Date(EXPIRES_AT),
+    familyId: null,
     consumedAt: null,
   });
 });
@@ -234,7 +236,11 @@ describe('with createRefreshRotation', () => {
 
     await expect(
       refresh.onRefreshToken({ refreshToken: token, client, scopes: [] })
-    ).resolves.toEqual({ subject: 'user-1', scopes: ['mcp:access'] });
+    ).resolves.toEqual({
+      subject: 'user-1',
+      scopes: ['mcp:access'],
+      familyId: expect.any(String),
+    });
   });
 
   test('lets one of two concurrent refreshes through and revokes the chain', async () => {

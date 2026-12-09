@@ -4,9 +4,10 @@ import type { OAuthRefreshToken } from '../models/OAuthRefreshToken';
 
 /**
  * Creates a {@link RefreshTokenStore} backed by the `oauth_refresh_tokens`
- * table, keyed by token hash and by the `(clientId, subject)` owner that
- * `deleteByOwner` revokes on reuse detection. `consume` is atomic, so a token
- * is single-use under concurrency, not just in sequence.
+ * table, keyed by token hash, by the family `deleteByFamily` revokes and by
+ * the `(clientId, subject)` owner `deleteByOwner` revokes on reuse detection.
+ * `consume` is atomic, so a token is single-use under concurrency, not just in
+ * sequence.
  */
 export const createRefreshTokenStore = ({
   model,
@@ -22,6 +23,7 @@ export const createRefreshTokenStore = ({
         subject: token.subject,
         scopes: token.scopes,
         expiresAt: new Date(token.expiresAt),
+        familyId: token.familyId ?? null,
         consumedAt:
           token.consumedAt === undefined ? null : new Date(token.consumedAt),
       });
@@ -50,6 +52,7 @@ export const createRefreshTokenStore = ({
         ...(row.consumedAt !== null && {
           consumedAt: row.consumedAt.getTime(),
         }),
+        ...(row.familyId !== null && { familyId: row.familyId }),
       };
     },
 
@@ -72,6 +75,10 @@ export const createRefreshTokenStore = ({
 
     deleteByOwner: async ({ clientId, subject }) => {
       await model.destroy({ where: { clientId, subject } });
+    },
+
+    deleteByFamily: async (familyId) => {
+      await model.destroy({ where: { familyId } });
     },
   };
 };

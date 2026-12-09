@@ -5,14 +5,18 @@ import { Column, DataType, Model, PrimaryKey, Table } from '@ttoss/postgresdb';
  * dump yields no usable credentials.
  *
  * `consumedAt` marks a rotated token. Presenting one again is reuse, and
- * `createRefreshRotation` revokes the whole `(clientId, subject)` token set —
- * which is why the store adapter must report a live token's `consumedAt` as
+ * `createRefreshRotation` revokes the token's family, or the whole
+ * `(clientId, subject)` token set — which is why the store adapter must report a live token's `consumedAt` as
  * absent rather than as `null`.
  */
 @Table({
   tableName: 'oauth_refresh_tokens',
   modelName: 'oauthRefreshToken',
-  indexes: [{ fields: ['client_id', 'subject'] }, { fields: ['expires_at'] }],
+  indexes: [
+    { fields: ['client_id', 'subject'] },
+    { fields: ['family_id'] },
+    { fields: ['expires_at'] },
+  ],
 })
 export class OAuthRefreshToken extends Model {
   /** SHA-256 hash (hex) of the opaque refresh token. */
@@ -50,6 +54,16 @@ export class OAuthRefreshToken extends Model {
     allowNull: false,
   })
   declare expiresAt: Date;
+
+  /**
+   * The session the token belongs to, revoked as a whole on reuse under
+   * `revokeOnReuse: 'family'`; `null` for a token issued without one.
+   */
+  @Column({
+    type: DataType.STRING,
+    allowNull: true,
+  })
+  declare familyId: string | null;
 
   /** Instant the token was rotated (consumed), or `null` while it is live. */
   @Column({
