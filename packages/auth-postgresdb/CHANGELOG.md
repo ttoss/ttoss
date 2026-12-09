@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.1](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fauth-postgresdb%400.10.0...%40ttoss%2Fauth-postgresdb%400.10.1) (2026-12-09)
+
+**Note:** Version bump only for package @ttoss/auth-postgresdb
+
 # [0.10.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fauth-postgresdb%400.9.3...%40ttoss%2Fauth-postgresdb%400.10.0) (2026-12-09)
 
 - fix(auth-core)!: redeem an authorization code once under concurrent token requests (#1506) ([0e83a7a](https://github.com/ttoss/ttoss/commit/0e83a7ae5eb866ede0ca7f2208068b70558b9e36)), closes [#1506](https://github.com/ttoss/ttoss/issues/1506)
