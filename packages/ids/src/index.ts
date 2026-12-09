@@ -34,6 +34,7 @@ export const toRecordId = (...databaseIds: string[]): string => {
 };
 
 export {
+  BASE62_ALPHABET,
   createPublicId,
   DEFAULT_PUBLIC_ID_LENGTH,
   isPublicId,

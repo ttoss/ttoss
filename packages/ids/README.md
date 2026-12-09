@@ -117,4 +117,22 @@ leaves out `i`, `l`, `o` and `u`, so an id copied by hand or by a model is not
 misread as `1` or `0`. It comes from `crypto.getRandomValues`, so ids are not
 guessable, and it works in Node.js and in browsers. The default length is 10
 characters (`DEFAULT_PUBLIC_ID_LENGTH`), about 50 bits; pass `length` to change
-it. A prefix must be lowercase letters and digits, starting with a letter.
+it. A prefix must be lowercase letters and digits, starting with a letter;
+single inner underscores name a sub-type (`doc_ver` → `doc_ver_x7kp2mq4vb`).
+
+A system that already holds ids in another alphabet keeps them valid by passing
+the same `alphabet` and `length` to every call. `BASE62_ALPHABET` with length 16
+spells Stripe-style ids:
+
+```ts
+import { BASE62_ALPHABET, createPublicId, isPublicId } from '@ttoss/ids';
+
+const FILE_ID = { prefix: 'file', alphabet: BASE62_ALPHABET, length: 16 };
+
+createPublicId(FILE_ID); // file_V1StGXR8Z5jdHi6B
+isPublicId({ value: 'file_V1StGXR8Z5jdHi6B', ...FILE_ID }); // true
+```
+
+An alphabet holds 2 to 256 distinct characters. Every size draws each character
+with equal probability: a random byte past the largest multiple of the size is
+drawn again.
