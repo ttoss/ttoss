@@ -13,30 +13,45 @@ export const PUBLIC_ID_ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz';
  */
 export const DEFAULT_PUBLIC_ID_LENGTH = 10;
 
-/** The character class {@link PUBLIC_ID_ALPHABET} spells, for a regex. */
-const ALPHABET_CLASS = '[0-9a-hjkmnp-tv-z]';
+/**
+ * Digits, then upper- and lowercase letters: the alphabet of ids already
+ * minted Stripe-style (`file_V1StGXR8Z5jdHi6B`), for a system adopting this
+ * package without changing the ids it holds.
+ */
+export const BASE62_ALPHABET =
+  '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
 // A prefix is interpolated into a regular expression, so it is held to a shape
-// that has no metacharacter in it rather than escaped.
-const PREFIX_SHAPE = /^[a-z][a-z0-9]*$/;
+// that has no metacharacter in it rather than escaped. Inner underscores name a
+// sub-type (`doc_ver`); the separator after the prefix stays unambiguous.
+const PREFIX_SHAPE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 
 export type PublicIdOptions = {
-  /** The type prefix, e.g. `task` in `task_x7kp2mq4vb`. Lowercase letters and digits. */
+  /**
+   * The type prefix, e.g. `task` in `task_x7kp2mq4vb`. Lowercase letters and
+   * digits, starting with a letter; single inner underscores allowed (`doc_ver`).
+   */
   prefix: string;
   /**
    * How many random characters follow the prefix.
    * @default DEFAULT_PUBLIC_ID_LENGTH
    */
   length?: number;
+  /**
+   * The characters the suffix is drawn from: 2 to 256, each once.
+   * @default PUBLIC_ID_ALPHABET
+   */
+  alphabet?: string;
 };
 
 const validate = ({
   prefix,
   length = DEFAULT_PUBLIC_ID_LENGTH,
+  alphabet = PUBLIC_ID_ALPHABET,
 }: PublicIdOptions) => {
   if (!PREFIX_SHAPE.test(prefix)) {
     throw new TypeError(
-      `@ttoss/ids: invalid public id prefix '${prefix}'; it must be lowercase letters and digits, starting with a letter.`
+      `@ttoss/ids: invalid public id prefix '${prefix}'; it must be lowercase letters and digits, starting with a letter, with single inner underscores.`
     );
   }
 
@@ -46,7 +61,19 @@ const validate = ({
     );
   }
 
-  return { prefix, length };
+  const characters = [...alphabet];
+
+  if (
+    characters.length < 2 ||
+    characters.length > 256 ||
+    new Set(characters).size !== characters.length
+  ) {
+    throw new TypeError(
+      '@ttoss/ids: invalid public id alphabet; it must hold 2 to 256 distinct characters.'
+    );
+  }
+
+  return { prefix, length, characters };
 };
 
 /**
@@ -57,20 +84,31 @@ const validate = ({
  * then change without any id the outside world holds changing.
  */
 export const createPublicId = (options: PublicIdOptions): string => {
-  const { prefix, length } = validate(options);
+  const { prefix, length, characters } = validate(options);
 
   // `getRandomValues` rather than `Math.random`: a guessable id is a record
-  // somebody can try for. A plain `% 32` is unbiased only because 256 is a
-  // multiple of 32 — the same line over another alphabet size would skew.
-  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(length));
-
+  // somebody can try for. A byte at or past the largest multiple of the
+  // alphabet size is redrawn, so `% size` favours no character.
+  const limit = 256 - (256 % characters.length);
   let suffix = '';
 
-  for (const byte of bytes) {
-    suffix += PUBLIC_ID_ALPHABET[byte % PUBLIC_ID_ALPHABET.length];
+  while (suffix.length < length) {
+    const bytes = globalThis.crypto.getRandomValues(
+      new Uint8Array(length - suffix.length)
+    );
+
+    for (const byte of bytes) {
+      if (byte < limit) {
+        suffix += characters[byte % characters.length];
+      }
+    }
   }
 
   return `${prefix}_${suffix}`;
+};
+
+const escapeForClass = (character: string) => {
+  return /[\\\]^-]/.test(character) ? `\\${character}` : character;
 };
 
 /**
@@ -78,9 +116,10 @@ export const createPublicId = (options: PublicIdOptions): string => {
  * validator at the API boundary.
  */
 export const publicIdPattern = (options: PublicIdOptions): RegExp => {
-  const { prefix, length } = validate(options);
+  const { prefix, length, characters } = validate(options);
+  const characterClass = `[${characters.map(escapeForClass).join('')}]`;
 
-  return new RegExp(`^${prefix}_${ALPHABET_CLASS}{${length}}$`);
+  return new RegExp(`^${prefix}_${characterClass}{${length}}$`, 'u');
 };
 
 /** Whether `value` is an id with this prefix. */
