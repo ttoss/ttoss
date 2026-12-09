@@ -1,10 +1,20 @@
-import { hashApiToken, signJwt } from '@ttoss/auth-core';
+import { hashApiToken, type JwtPayload, signJwt } from '@ttoss/auth-core';
 import { App } from '@ttoss/http-server';
 import { authMiddleware } from 'src/authMiddleware';
 import type { AuthenticatedUser } from 'src/types';
 import request from 'supertest';
 
+const jwtAudience = 'https://api.example.com';
+const jwtIssuer = 'https://auth.example.com';
 const jwtSecret = 'test-jwt-secret';
+const jwt = { secret: jwtSecret, audience: jwtAudience, issuer: jwtIssuer };
+const signToken = (payload: JwtPayload, secret = jwtSecret) => {
+  return signJwt({
+    payload: { iss: jwtIssuer, aud: jwtAudience, ...payload },
+    secret,
+    expiresInSeconds: 60,
+  });
+};
 const systemSecret = 'test-system-secret';
 const systemUser: AuthenticatedUser = {
   id: 'system',
@@ -22,13 +32,10 @@ const makeApp = (opts: Parameters<typeof authMiddleware>[0]) => {
 
 // JWT strategy
 describe('jwt strategy', () => {
-  const app = makeApp({ strategies: ['jwt'], jwt: { secret: jwtSecret } });
+  const app = makeApp({ strategies: ['jwt'], jwt });
 
   test('authenticates a valid JWT', async () => {
-    const token = signJwt({
-      payload: { sub: 'user_1', email: 'user@example.com' },
-      secret: jwtSecret,
-    });
+    const token = signToken({ sub: 'user_1', email: 'user@example.com' });
     const res = await request(app.callback())
       .get('/')
       .set('Authorization', `Bearer ${token}`);
@@ -48,13 +55,32 @@ describe('jwt strategy', () => {
   });
 
   test('rejects a JWT signed with wrong secret', async () => {
-    const token = signJwt({
-      payload: { sub: 'user_1' },
-      secret: 'wrong-secret',
-    });
+    const token = signToken({ sub: 'user_1' }, 'wrong-secret');
     const res = await request(app.callback())
       .get('/')
       .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(401);
+  });
+
+  test.each([
+    ['another audience', { aud: 'https://other.example.com' }],
+    ['another issuer', { iss: 'https://evil.example.com' }],
+    ['a future nbf', { nbf: Math.floor(Date.now() / 1000) + 60 }],
+  ])('rejects a JWT with %s', async (_case, claims) => {
+    const res = await request(app.callback())
+      .get('/')
+      .set('Authorization', `Bearer ${signToken({ sub: 'u', ...claims })}`);
+    expect(res.status).toBe(401);
+  });
+
+  test('checks typ when the jwt options name one', async () => {
+    const typed = makeApp({
+      strategies: ['jwt'],
+      jwt: { ...jwt, typ: 'at+jwt' },
+    });
+    const res = await request(typed.callback())
+      .get('/')
+      .set('Authorization', `Bearer ${signToken({ sub: 'u' })}`);
     expect(res.status).toBe(401);
   });
 
@@ -62,13 +88,13 @@ describe('jwt strategy', () => {
     const appCustomMap = makeApp({
       strategies: ['jwt'],
       jwt: {
-        secret: jwtSecret,
+        ...jwt,
         mapPayload: (p) => {
           return { id: `mapped_${p.sub}` };
         },
       },
     });
-    const token = signJwt({ payload: { sub: 'user_1' }, secret: jwtSecret });
+    const token = signToken({ sub: 'user_1' });
     const res = await request(appCustomMap.callback())
       .get('/')
       .set('Authorization', `Bearer ${token}`);
@@ -81,9 +107,9 @@ describe('jwt strategy', () => {
     });
     const appCustomMap = makeApp({
       strategies: ['jwt'],
-      jwt: { secret: jwtSecret, mapPayload },
+      jwt: { ...jwt, mapPayload },
     });
-    const token = signJwt({ payload: { sub: 'user_1' }, secret: jwtSecret });
+    const token = signToken({ sub: 'user_1' });
     const res = await request(appCustomMap.callback())
       .get('/')
       .set('Authorization', `Bearer ${token}`);
@@ -194,10 +220,10 @@ describe('strategy ordering', () => {
     });
     const app = makeApp({
       strategies: ['jwt', 'apiToken'],
-      jwt: { secret: jwtSecret },
+      jwt,
       apiToken: { lookup },
     });
-    const token = signJwt({ payload: { sub: 'jwt_user' }, secret: jwtSecret });
+    const token = signToken({ sub: 'jwt_user' });
     const res = await request(app.callback())
       .get('/')
       .set('Authorization', `Bearer ${token}`);
@@ -210,7 +236,7 @@ describe('strategy ordering', () => {
 describe('optional auth (required: false)', () => {
   const app = makeApp({
     strategies: ['jwt'],
-    jwt: { secret: jwtSecret },
+    jwt,
     required: false,
   });
 
@@ -229,7 +255,7 @@ describe('optional auth (required: false)', () => {
   });
 
   test('still authenticates a valid token', async () => {
-    const token = signJwt({ payload: { sub: 'user_1' }, secret: jwtSecret });
+    const token = signToken({ sub: 'user_1' });
     const res = await request(app.callback())
       .get('/')
       .set('Authorization', `Bearer ${token}`);
@@ -240,7 +266,7 @@ describe('optional auth (required: false)', () => {
 
 // missing / malformed Authorization header
 describe('missing or malformed Authorization header', () => {
-  const app = makeApp({ strategies: ['jwt'], jwt: { secret: jwtSecret } });
+  const app = makeApp({ strategies: ['jwt'], jwt });
 
   test('returns 401 when Authorization header is absent', async () => {
     const res = await request(app.callback()).get('/');
@@ -267,7 +293,7 @@ describe('missing or malformed Authorization header', () => {
 describe('allowedOrigins', () => {
   const app = makeApp({
     strategies: ['jwt'],
-    jwt: { secret: jwtSecret },
+    jwt,
     required: false,
     allowedOrigins: ['http://localhost:3000', /\.vercel\.app$/],
   });

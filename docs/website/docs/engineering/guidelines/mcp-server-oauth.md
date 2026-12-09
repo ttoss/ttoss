@@ -99,7 +99,12 @@ import { createMcpRouter } from '@ttoss/http-server-mcp';
 const mcpRouter = createMcpRouter(mcpServer, {
   auth: {
     verifyToken: async (token) => {
-      const payload = verifyJwt({ token, secret: process.env.JWT_SECRET! });
+      const payload = verifyJwt({
+        token,
+        secret: process.env.JWT_SECRET!,
+        audience: 'https://mcp.example.com',
+        issuer: 'https://api.example.com',
+      });
       if (!payload) throw new Error('Invalid token');
       return payload;
     },
