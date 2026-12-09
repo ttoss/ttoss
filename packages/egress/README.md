@@ -6,7 +6,7 @@ It checks:
 
 - **The resolved address**, not the name: `evil.com` can A-record to `169.254.169.254`.
 - **Again at connect**, on the address the socket dials: a rebinding resolver can answer the check and the connection differently.
-- **Every redirect hop**: redirects are followed manually, credential headers are dropped on a cross-origin hop.
+- **Every redirect hop**: redirects are followed here, not by undici, and credential headers are dropped on a cross-origin hop.
 
 ## Installation
 
@@ -18,7 +18,7 @@ pnpm add @ttoss/egress
 
 ### `egressFetch`
 
-A `fetch` (undici's) with every guard applied:
+A `fetch` with every guard applied:
 
 ```ts
 import { egressFetch, parseEgressAllowlist } from '@ttoss/egress';
@@ -34,17 +34,40 @@ const response = await fetchWebhook(webhook.url, {
 });
 ```
 
-| Option                    | Default       | Meaning                                                         |
-| ------------------------- | ------------- | --------------------------------------------------------------- |
-| `allowlist`               | empty         | Destinations allowed beyond the public internet                 |
-| `maxRedirects`            | `5`           | Redirects followed before `too_many_redirects`                  |
-| `redact`                  | none          | Values kept out of a refusal (see [Redaction](#redaction))      |
-| `noun`                    | `Destination` | What a refusal's message calls the destination                  |
-| `onRequest`               | none          | Called before each hop goes on the wire, once its check passed  |
-| `credentialHeaders`       | none          | Your own credential headers, dropped on a cross-origin redirect |
-| `strippedOnEveryRedirect` | none          | Headers dropped on every redirect                               |
+| Option                    | Default       | Meaning                                                              |
+| ------------------------- | ------------- | -------------------------------------------------------------------- |
+| `allowlist`               | empty         | Destinations allowed beyond the public internet                      |
+| `maxRedirects`            | `5`           | Redirects followed before `too_many_redirects`                       |
+| `redact`                  | none          | Values kept out of a refusal (see [Redaction](#redaction))           |
+| `noun`                    | `Destination` | What a refusal's message calls the destination                       |
+| `onRequest`               | none          | Called before each hop goes on the wire, once its check passed       |
+| `credentialHeaders`       | none          | Your own credential headers, dropped on a cross-origin redirect      |
+| `strippedOnEveryRedirect` | none          | Headers dropped on every redirect                                    |
+| `fetch`                   | undici's      | The `fetch` each hop runs on (see [Injected fetch](#injected-fetch)) |
 
 `Authorization`, `Cookie`, `Proxy-Authorization` and `X-Amz-Security-Token` are always dropped on a cross-origin redirect. `301`, `302` and `303` continue as a `GET` without a body; `307` and `308` keep the method and body.
+
+#### Leaving redirects to the caller
+
+`redirect: 'manual'` on a request returns a `3xx` unfollowed, with its status, `Location` and body, for a caller that records the redirect rather than following it. The URL is still checked before the request and the address again at connect.
+
+```ts
+const response = await fetchWebhook(webhook.url, {
+  method: 'POST',
+  body,
+  redirect: 'manual',
+});
+```
+
+#### Injected fetch
+
+`fetch` runs each hop on a `fetch` of your choice, called with the URL and an `init` whose `dispatcher` is the egress agent (an address literal needs no agent and gets none). Refusals surface as an `EgressBlockedError` as with the default.
+
+```ts
+const guarded = egressFetch({ allowlist, fetch: globalThis.fetch });
+```
+
+The default is undici's `fetch`, from the same undici as the agent. A global `fetch` must come from a Node whose bundled undici accepts this package's undici 8 `Agent`: Node 26's does; Node 22's (undici 6) rejects it with `invalid onRequestStart method`. Types follow the runtime: `EgressTransport` and `EgressDispatcher` are undici 8's types, so `globalThis.fetch` and the agent (`createEgressAgent`'s too) fit global `fetch`'s `RequestInit['dispatcher']` with no cast when `@types/node` bundles undici-types 8 (`@types/node` 26) and the `dom` lib is off. With `@types/node` 24 (undici-types 7) they do not fit, matching a runtime that may not accept the agent; with the `dom` lib, global `RequestInit` has no `dispatcher` at all.
 
 ### `createEgressAgent`
 
