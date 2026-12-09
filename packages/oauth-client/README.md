@@ -64,7 +64,9 @@ GitHub refuses a `redirect_uri` the code was not issued for.
 
 `extraParams` on `buildAuthUrl` adds provider-specific query parameters; a
 standard parameter (`client_id`, `response_type`, `redirect_uri`, `scope`,
-`state`, the PKCE pair) always wins over one of the same name.
+`state`, the PKCE pair) always wins over one of the same name. An empty or
+absent `scope` sends no `scope` parameter, so an `extraParams` scope then goes
+out as given.
 
 ### Provider options
 
