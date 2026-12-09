@@ -21,20 +21,12 @@ describe('encrypted storage integration with @ttoss/auth-core', () => {
       accessTokenExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
     };
 
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      statusText: 'OK',
-      json: async () => {
-        return {
-          access_token: 'fresh-access',
-          refresh_token: 'fresh-refresh',
-          expires_in: 3600,
-        };
-      },
-      text: async () => {
-        return '';
-      },
+    global.fetch = jest.fn().mockImplementation(async () => {
+      return Response.json({
+        access_token: 'fresh-access',
+        refresh_token: 'fresh-refresh',
+        expires_in: 3600,
+      });
     }) as unknown as typeof fetch;
 
     const client = createOAuthClient({
@@ -56,10 +48,10 @@ describe('encrypted storage integration with @ttoss/auth-core', () => {
         onRefresh: (updated: TokenResponse) => {
           persisted = {
             accessToken: encryptValue({ plaintext: updated.accessToken, key }),
-            refreshToken: encryptValue({
-              plaintext: updated.refreshToken,
-              key,
-            }),
+            // A provider may keep the refresh token and not send a new one.
+            refreshToken: updated.refreshToken
+              ? encryptValue({ plaintext: updated.refreshToken, key })
+              : stored.refreshToken,
           };
         },
       }

@@ -1,3 +1,7 @@
+/** RFC 8414 `token_endpoint_auth_method` values this client can send. */
+export type TokenEndpointAuthMethod =
+  'client_secret_post' | 'client_secret_basic' | 'none';
+
 /**
  * Overrides for providers that deviate from the RFC 6749 parameter names and
  * conventions. Every field is optional; unset fields fall back to the standard
@@ -22,10 +26,12 @@ export interface ProviderParamOverrides {
 export interface TokenResponse {
   /** Short-lived access token used to call the provider's API. */
   accessToken: string;
-  /** Long-lived token used to obtain new access tokens. */
-  refreshToken: string;
-  /** Lifetime of the access token, in seconds. */
-  expiresIn: number;
+  /** Long-lived token used to obtain new access tokens; `null` when not issued. */
+  refreshToken: string | null;
+  /** Lifetime of the access token, in seconds; `null` when not stated. */
+  expiresIn: number | null;
+  /** Granted scopes; `null` when the provider does not state them. */
+  scope: string[] | null;
   /** Untouched JSON body from the provider, for provider-specific fields. */
   raw: Record<string, unknown>;
 }
@@ -51,8 +57,22 @@ export interface OAuthProvider {
   tokenUrl: string;
   /** OAuth client identifier issued by the provider. */
   clientId: string;
-  /** OAuth client secret issued by the provider. */
-  clientSecret: string;
+  /** OAuth client secret issued by the provider; omit for a public client. */
+  clientSecret?: string;
+  /**
+   * How the client authenticates at the token and revocation endpoints.
+   * Default: `client_secret_post`. `none` is a public client (send PKCE).
+   */
+  tokenEndpointAuthMethod?: TokenEndpointAuthMethod;
+  /** RFC 7009 revocation endpoint, for {@link OAuthClient.revokeToken}. */
+  revocationUrl?: string;
+  /**
+   * The `fetch` every endpoint request goes through. Default: the global one.
+   * Pass a guarded one when the endpoints are configured by tenants.
+   */
+  fetch?: typeof fetch;
+  /** Largest token endpoint answer read, in bytes. Default: 1 MiB. */
+  maxResponseBytes?: number;
   /** Overrides for providers that deviate from RFC 6749 parameter names. */
   params?: ProviderParamOverrides;
   /** Custom parser for non-standard token endpoint responses. */

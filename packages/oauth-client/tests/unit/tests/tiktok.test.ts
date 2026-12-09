@@ -24,21 +24,13 @@ describe('createTikTokClient', () => {
   });
 
   test('sends client_key to the TikTok token endpoint and exposes open_id on raw', async () => {
-    const fetchMock = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      statusText: 'OK',
-      json: async () => {
-        return {
-          access_token: 'act',
-          refresh_token: 'rft',
-          expires_in: 86_400,
-          open_id: 'open-id-1',
-        };
-      },
-      text: async () => {
-        return '';
-      },
+    const fetchMock = jest.fn().mockImplementation(async () => {
+      return Response.json({
+        access_token: 'act',
+        refresh_token: 'rft',
+        expires_in: 86_400,
+        open_id: 'open-id-1',
+      });
     });
     global.fetch = fetchMock as unknown as typeof fetch;
 
