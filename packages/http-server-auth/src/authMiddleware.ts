@@ -1,6 +1,9 @@
-import crypto from 'node:crypto';
-
-import { hashApiToken, type JwtPayload, verifyJwt } from '@ttoss/auth-core';
+import {
+  hashApiToken,
+  type JwtPayload,
+  safeEqual,
+  verifyJwt,
+} from '@ttoss/auth-core';
 import type { Context, Next } from '@ttoss/http-server';
 
 import { isOriginAllowed } from './origin';
@@ -77,9 +80,7 @@ const trySystem = (
   token: string,
   opts: SystemOptions
 ): AuthenticatedUser | null => {
-  const a = Buffer.from(token);
-  const b = Buffer.from(opts.secret);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  if (!safeEqual({ expected: opts.secret, presented: token })) return null;
   return opts.user;
 };
 

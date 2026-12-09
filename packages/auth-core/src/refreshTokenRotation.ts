@@ -1,5 +1,6 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
+import { sha256Hex } from './hash';
 import type {
   OAuthClient,
   OnRefreshTokenArgs,
@@ -20,10 +21,6 @@ const base64Url = (buffer: Buffer): string => {
 
 const defaultGenerateToken = (): string => {
   return base64Url(randomBytes(32));
-};
-
-const defaultHashToken = (token: string): string => {
-  return createHash('sha256').update(token).digest('hex');
 };
 
 const isSubset = (requested: string[], granted: string[]): boolean => {
@@ -123,7 +120,7 @@ export const createRefreshRotation = (
     store,
     refreshTokenTtl = DEFAULT_REFRESH_TOKEN_TTL,
     generateToken = defaultGenerateToken,
-    hashToken = defaultHashToken,
+    hashToken = sha256Hex,
   } = options;
 
   const issue = async (args: IssueRefreshTokenArgs): Promise<string> => {

@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 
+import { safeEqual, sha256Hex } from './hash';
+
 /**
  * Primitives for long-lived API tokens (personal access tokens).
  *
@@ -45,7 +47,7 @@ const randomBase62 = (length: number): string => {
 };
 
 export const hashApiToken = (token: string): string => {
-  return crypto.createHash('sha256').update(token).digest('hex');
+  return sha256Hex(token);
 };
 
 export const generateApiToken = (args: {
@@ -101,10 +103,8 @@ export const verifyApiToken = (args: {
   if (args.expiresAt && args.expiresAt.getTime() <= Date.now()) {
     return false;
   }
-  const a = Buffer.from(hashApiToken(args.token), 'hex');
-  const b = Buffer.from(args.tokenHash, 'hex');
-  if (a.length !== b.length) {
-    return false;
-  }
-  return crypto.timingSafeEqual(a, b);
+  return safeEqual({
+    expected: args.tokenHash,
+    presented: hashApiToken(args.token),
+  });
 };

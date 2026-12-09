@@ -5,10 +5,10 @@ export default jestUnitConfig({
   transformIgnorePatterns: ['/node_modules/(?!(\\.pnpm/)?jose)'],
   coverageThreshold: {
     global: {
-      statements: 99.45,
-      branches: 98.8,
+      statements: 99.7,
+      branches: 99.2,
       functions: 100,
-      lines: 99.45,
+      lines: 99.7,
     },
   },
 });

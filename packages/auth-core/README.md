@@ -15,19 +15,33 @@ pnpm add @ttoss/auth-core
 PBKDF2-HMAC-SHA256 with 600,000 iterations (OWASP recommendation) and
 constant-time comparison. Hashes are self-describing
 (`pbkdf2-sha256$<iterations>$<salt>$<hash>`), so iterations can be raised
-later without invalidating stored hashes. The legacy `salt:hash` format is
-still verified for backwards compatibility.
+without invalidating stored hashes. The unversioned `salt:hash` format is
+verified, never written.
 
 ```ts
 import { comparePassword, hashPassword, needsRehash } from '@ttoss/auth-core';
 
-const stored = await hashPassword('my-password');
-const isMatch = await comparePassword('my-password', stored);
+const storedHash = await hashPassword({ password: 'my-password' });
+const isMatch = await comparePassword({ password: 'my-password', storedHash });
 
-// On successful login, upgrade weak/legacy hashes:
-if (isMatch && needsRehash(stored)) {
-  await saveHash(await hashPassword('my-password'));
+// On successful login, upgrade weak or unversioned hashes:
+if (isMatch && needsRehash(storedHash)) {
+  await saveHash(await hashPassword({ password: 'my-password' }));
 }
+```
+
+## Digests and constant-time comparison
+
+Every SHA-256 digest and constant-time comparison in the package goes through
+these helpers, exported for code that hashes or compares a secret the same
+way:
+
+```ts
+import { safeEqual, sha256Base64Url, sha256Hex } from '@ttoss/auth-core';
+
+sha256Hex('abc'); // 'ba7816bf…', the digest stored for tokens and secrets
+sha256Base64Url('abc'); // 'ungWv48B…', PKCE S256 and JWK thumbprints
+safeEqual({ expected: storedSecret, presented }); // false when presented is undefined
 ```
 
 ## JWT
@@ -592,6 +606,8 @@ const { redirect } = await approveConsentRequest({
 
 - `clientStore` — fetches the registered `OAuthClient` record by `client_id`. When found, `client_name` and `logo_uri` fields are appended as query parameters so the consent screen can display them without a separate API call.
 - `getClientDisplayFallback` — called with `{ clientId, client? }` when the registered record is absent or missing display fields. Return a partial `ClientDisplay` (`{ clientName?, logoUri? }`) to fill the gaps. Consumer-owned — ttoss never hard-codes client display data.
+
+`@ttoss/auth-postgresdb`'s `createConsentStore` is the Postgres `ConsentGrantStore`; it also writes the grant the consent page records.
 
 ```ts
 import {

@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 
+import { sha256Base64Url } from './hash';
+
 /**
  * Asymmetric JWS algorithms `signJwt` / `verifyJwt` support besides HS256.
  *
@@ -78,10 +80,7 @@ const thumbprint = (jwk: crypto.JsonWebKey): string => {
     jwk.kty === 'EC'
       ? { crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y }
       : { crv: jwk.crv, kty: jwk.kty, x: jwk.x };
-  return crypto
-    .createHash('sha256')
-    .update(JSON.stringify(members))
-    .digest('base64url');
+  return sha256Base64Url(JSON.stringify(members));
 };
 
 /**

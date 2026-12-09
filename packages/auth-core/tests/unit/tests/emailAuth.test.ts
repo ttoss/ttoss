@@ -181,7 +181,7 @@ test('it should sign an existing user in', async () => {
     users: [
       {
         email: 'user@example.com',
-        passwordHash: await hashPassword('a-good-password'),
+        passwordHash: await hashPassword({ password: 'a-good-password' }),
         emailVerified: true,
       },
     ],
@@ -201,7 +201,7 @@ test('it should reject a wrong password', async () => {
     users: [
       {
         email: 'user@example.com',
-        passwordHash: await hashPassword('a-good-password'),
+        passwordHash: await hashPassword({ password: 'a-good-password' }),
       },
     ],
   });
@@ -254,7 +254,7 @@ test('it should reject an unverified user when requireVerifiedEmail is set', asy
     users: [
       {
         email: 'user@example.com',
-        passwordHash: await hashPassword('a-good-password'),
+        passwordHash: await hashPassword({ password: 'a-good-password' }),
         emailVerified: false,
       },
     ],
@@ -276,7 +276,8 @@ test('it should rehash a legacy password hash on a successful sign-in', async ()
     users: [
       {
         email: 'user@example.com',
-        passwordHash: await hashPassword('a-good-password', {
+        passwordHash: await hashPassword({
+          password: 'a-good-password',
           iterations: 1000,
         }),
       },

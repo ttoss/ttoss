@@ -1,4 +1,4 @@
-import { timingSafeStringEqual } from './oauth';
+import { safeEqual } from './hash';
 import type {
   ClientStore,
   OAuthClient,
@@ -85,7 +85,7 @@ export const authenticateClient = async (
   const secretVerified = clientStore.verifyClientSecret
     ? await clientStore.verifyClientSecret({ clientId, clientSecret })
     : !client.client_secret ||
-      timingSafeStringEqual(client.client_secret, clientSecret);
+      safeEqual({ expected: client.client_secret, presented: clientSecret });
 
   if (!secretVerified) {
     return undefined;

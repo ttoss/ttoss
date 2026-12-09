@@ -151,7 +151,7 @@ export const createPasswordResetHandlers = (
      */
     await runtime.options.userStore.update({
       id: result.user.id,
-      passwordHash: await hashPassword(password),
+      passwordHash: await hashPassword({ password }),
       emailVerified: true,
     });
 

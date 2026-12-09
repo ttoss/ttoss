@@ -1,9 +1,6 @@
 import crypto from 'node:crypto';
 
-/**
- * 1,000 iterations were used by the original `salt:hash` format. Kept only to
- * verify hashes created before the versioned format existed.
- */
+/** Iterations of the unversioned `salt:hash` format, verified but never written. */
 const LEGACY_ITERATIONS = 1000;
 
 /**
@@ -17,14 +14,18 @@ const DIGEST = 'sha256';
 
 const HASH_VERSION = 'pbkdf2-sha256';
 
-const pbkdf2 = (
-  plainPassword: string,
-  salt: string,
-  iterations: number
-): Promise<Buffer> => {
+const pbkdf2 = ({
+  password,
+  salt,
+  iterations,
+}: {
+  password: string;
+  salt: string;
+  iterations: number;
+}): Promise<Buffer> => {
   return new Promise((resolve, reject) => {
     crypto.pbkdf2(
-      plainPassword,
+      password,
       salt,
       iterations,
       KEY_LENGTH,
@@ -40,13 +41,36 @@ const pbkdf2 = (
   });
 };
 
-const timingSafeEqualHex = (hexA: string, hexB: string): boolean => {
-  const a = Buffer.from(hexA, 'hex');
-  const b = Buffer.from(hexB, 'hex');
-  if (a.length !== b.length) {
+/**
+ * SHA-256 of a UTF-8 string, hex encoded. The one digest this package stores
+ * for tokens, codes and secrets.
+ */
+export const sha256Hex = (value: string): string => {
+  return crypto.createHash('sha256').update(value).digest('hex');
+};
+
+/** SHA-256 of a UTF-8 string, base64url encoded (PKCE S256, JWK thumbprint). */
+export const sha256Base64Url = (value: string): string => {
+  return crypto.createHash('sha256').update(value).digest('base64url');
+};
+
+/**
+ * Compares two strings without leaking their contents through timing; their
+ * length is still observable. An absent `presented` never matches.
+ */
+export const safeEqual = ({
+  expected,
+  presented,
+}: {
+  expected: string;
+  presented: string | undefined;
+}): boolean => {
+  if (presented === undefined) {
     return false;
   }
-  return crypto.timingSafeEqual(a, b);
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(presented, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
 /**
@@ -54,15 +78,18 @@ const timingSafeEqualHex = (hexA: string, hexB: string): boolean => {
  *
  * The returned string is self-describing —
  * `pbkdf2-sha256$<iterations>$<salt>$<hash>` — so the iteration count can be
- * raised in the future without invalidating stored hashes.
+ * raised without invalidating stored hashes.
  */
-export const hashPassword = async (
-  plainPassword: string,
-  options?: { iterations?: number }
-): Promise<string> => {
-  const iterations = options?.iterations ?? DEFAULT_ITERATIONS;
+export const hashPassword = async ({
+  password,
+  iterations = DEFAULT_ITERATIONS,
+}: {
+  password: string;
+  /** PBKDF2 iterations. Defaults to the OWASP recommendation, 600,000. */
+  iterations?: number;
+}): Promise<string> => {
   const salt = crypto.randomBytes(16).toString('hex');
-  const derivedKey = await pbkdf2(plainPassword, salt, iterations);
+  const derivedKey = await pbkdf2({ password, salt, iterations });
   return `${HASH_VERSION}$${iterations}$${salt}$${derivedKey.toString('hex')}`;
 };
 
@@ -72,26 +99,34 @@ export const hashPassword = async (
  * Supports both the versioned `pbkdf2-sha256$<iterations>$<salt>$<hash>`
  * format and the legacy `salt:hash` format (1,000 iterations).
  */
-export const comparePassword = async (
-  plainPassword: string,
-  storedHash: string
-): Promise<boolean> => {
+export const comparePassword = async ({
+  password,
+  storedHash,
+}: {
+  password: string;
+  /** The value `hashPassword` returned. */
+  storedHash: string;
+}): Promise<boolean> => {
   if (storedHash.startsWith(`${HASH_VERSION}$`)) {
     const [, iterationsStr, salt, hash] = storedHash.split('$');
     const iterations = Number(iterationsStr);
     if (!Number.isInteger(iterations) || iterations <= 0 || !salt || !hash) {
       return false;
     }
-    const derivedKey = await pbkdf2(plainPassword, salt, iterations);
-    return timingSafeEqualHex(hash, derivedKey.toString('hex'));
+    const derivedKey = await pbkdf2({ password, salt, iterations });
+    return safeEqual({ expected: hash, presented: derivedKey.toString('hex') });
   }
 
   const [salt, hash] = storedHash.split(':');
   if (!salt || !hash) {
     return false;
   }
-  const derivedKey = await pbkdf2(plainPassword, salt, LEGACY_ITERATIONS);
-  return timingSafeEqualHex(hash, derivedKey.toString('hex'));
+  const derivedKey = await pbkdf2({
+    password,
+    salt,
+    iterations: LEGACY_ITERATIONS,
+  });
+  return safeEqual({ expected: hash, presented: derivedKey.toString('hex') });
 };
 
 /**

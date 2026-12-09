@@ -153,9 +153,12 @@ let decoyHash: Promise<string> | undefined;
 export const compareAgainstDecoy = async (
   plainPassword: string
 ): Promise<void> => {
-  decoyHash ??= hashPassword('decoy');
+  decoyHash ??= hashPassword({ password: 'decoy' });
 
-  await comparePassword(plainPassword, await decoyHash);
+  await comparePassword({
+    password: plainPassword,
+    storedHash: await decoyHash,
+  });
 };
 
 /** The outcome of redeeming a link token: a response to return, or the user. */
