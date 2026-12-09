@@ -132,7 +132,7 @@ const data = await apiCall('GET', 'https://partner.api.com/data', {
 
 ### Tenant-supplied URLs
 
-`apiCall` runs on the global `fetch` unless `createMcpRouter` gets a `fetch`. When a tool calls a URL a tenant chose, pass a guarded one, such as `egressFetch` from [`@ttoss/egress`](../egress/README.md), so the request reaches the public internet only, checked on every redirect hop and again at connect:
+`apiCall` runs on the global `fetch` unless `createMcpRouter` gets a `fetch`. When a tool calls a URL a tenant chose, pass a guarded one, such as `egressFetch` from [`@ttoss/egress`](https://ttoss.dev/docs/modules/packages/egress), so the request reaches the public internet only, checked on every redirect hop and again at connect:
 
 ```typescript
 import { egressFetch } from '@ttoss/egress';
