@@ -1,4 +1,8 @@
-import { egressFetch, parseEgressAllowlist } from 'src/index';
+import {
+  egressFetch,
+  type EgressTransport,
+  parseEgressAllowlist,
+} from 'src/index';
 import { Agent, fetch as undiciFetch } from 'undici';
 
 import { answerDns, closeServer, refusal, startServer } from './helpers';
@@ -150,6 +154,52 @@ describe('egressFetch on an injected fetch', () => {
     } finally {
       await closeServer(server);
     }
+  });
+});
+
+describe('egressFetch on a transport that re-creates its errors', () => {
+  // Node's built-in fetch re-creates the lookup's error in its own realm, so
+  // the refusal is no longer an `EgressBlockedError` when it surfaces.
+  const foreignCopy = (error: unknown): TypeError => {
+    const cause = error instanceof Error ? error.cause : undefined;
+    const message = cause instanceof Error ? cause.message : String(cause);
+    return new TypeError('fetch failed', { cause: new Error(message) });
+  };
+  const foreignRealm: EgressTransport = async (input, init) => {
+    try {
+      return await undiciFetch(input, init);
+    } catch (error) {
+      throw foreignCopy(error);
+    }
+  };
+
+  test('surfaces a refusal at connect as an EgressBlockedError', async () => {
+    let reached = false;
+    const { server, port } = await startServer((_req, res) => {
+      reached = true;
+      res.end('SECRET');
+    });
+    answerDns({ checked: '93.184.216.34', connected: '127.0.0.1' });
+    try {
+      const error = await refusal(
+        egressFetch({ fetch: foreignRealm })(`http://rebind.example:${port}/`)
+      );
+      expect(error.reason).toBe('non_public_address');
+      expect(error.address).toBe('127.0.0.1');
+      expect(reached).toBe(false);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  test('surfaces an unresolved name at connect as an EgressBlockedError', async () => {
+    answerDns({ checked: null, connected: null });
+    const error = await refusal(
+      egressFetch({ fetch: foreignRealm, unresolved: 'connect' })(
+        'http://gone.example/'
+      )
+    );
+    expect(error.reason).toBe('unresolved');
   });
 });
 
