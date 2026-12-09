@@ -2,8 +2,6 @@ import crypto from 'node:crypto';
 
 import { ExpectedError, isExpectedError } from '@ttoss/errors';
 import {
-  buildAuthorizationServerMetadata,
-  buildProtectedResourceMetadata,
   generateAuthorizationCode,
   hashAuthorizationCode,
   hashClientSecret,
@@ -239,71 +237,6 @@ describe('OAuthError', () => {
     expect(oauthErrorCodes).toContain('unsupported_grant_type');
     expect(oauthErrorCodes).toContain('access_denied');
     expect(oauthErrorCodes).toContain('server_error');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Discovery document builders
-// ---------------------------------------------------------------------------
-
-describe('buildAuthorizationServerMetadata', () => {
-  const base = {
-    issuer: 'https://auth.example.com',
-    authorizationEndpoint: 'https://auth.example.com/authorize',
-    tokenEndpoint: 'https://auth.example.com/token',
-  };
-
-  test('sets required fields', () => {
-    const meta = buildAuthorizationServerMetadata(base);
-    expect(meta.issuer).toBe(base.issuer);
-    expect(meta.authorization_endpoint).toBe(base.authorizationEndpoint);
-    expect(meta.token_endpoint).toBe(base.tokenEndpoint);
-  });
-
-  test('advertises only code response type', () => {
-    const meta = buildAuthorizationServerMetadata(base);
-    expect(meta.response_types_supported).toEqual(['code']);
-  });
-
-  test('advertises only authorization_code grant type', () => {
-    const meta = buildAuthorizationServerMetadata(base);
-    expect(meta.grant_types_supported).toEqual(['authorization_code']);
-  });
-
-  test('advertises only S256 code challenge method', () => {
-    const meta = buildAuthorizationServerMetadata(base);
-    expect(meta.code_challenge_methods_supported).toEqual(['S256']);
-  });
-
-  test('advertises only none token endpoint auth method', () => {
-    const meta = buildAuthorizationServerMetadata(base);
-    expect(meta.token_endpoint_auth_methods_supported).toEqual(['none']);
-  });
-
-  test('includes registration_endpoint when provided', () => {
-    const meta = buildAuthorizationServerMetadata({
-      ...base,
-      registrationEndpoint: 'https://auth.example.com/register',
-    });
-    expect(meta.registration_endpoint).toBe(
-      'https://auth.example.com/register'
-    );
-  });
-
-  test('omits registration_endpoint when not provided', () => {
-    const meta = buildAuthorizationServerMetadata(base);
-    expect('registration_endpoint' in meta).toBe(false);
-  });
-});
-
-describe('buildProtectedResourceMetadata', () => {
-  test('sets resource and authorization_servers', () => {
-    const meta = buildProtectedResourceMetadata({
-      resource: 'https://mcp.example.com',
-      authorizationServers: ['https://auth.example.com'],
-    });
-    expect(meta.resource).toBe('https://mcp.example.com');
-    expect(meta.authorization_servers).toEqual(['https://auth.example.com']);
   });
 });
 

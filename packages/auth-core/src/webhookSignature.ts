@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 
+import { safeEqual } from './hash';
+
 /**
  * HMAC-SHA256 webhook payload signing, following the common
  * `sha256=<hex>` signature header convention (e.g., GitHub's
@@ -60,12 +62,7 @@ export const verifyWebhookSignature = (args: {
   const received = args.signature.startsWith(SIGNATURE_PREFIX)
     ? args.signature
     : `${SIGNATURE_PREFIX}${args.signature}`;
-  const a = Buffer.from(received);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) {
-    return false;
-  }
-  return crypto.timingSafeEqual(a, b);
+  return safeEqual({ expected, presented: received });
 };
 
 /**
@@ -121,14 +118,11 @@ export const verifyTimestampedWebhookSignature = (args: {
   if (Math.abs(nowSeconds - timestamp) > tolerance) {
     return null;
   }
-  const expected = Buffer.from(
-    hmacHex({ secret: args.secret, value: `${rawTimestamp}.${args.payload}` })
-  );
-  const received = Buffer.from(digest);
-  if (
-    expected.length !== received.length ||
-    !crypto.timingSafeEqual(expected, received)
-  ) {
+  const expected = hmacHex({
+    secret: args.secret,
+    value: `${rawTimestamp}.${args.payload}`,
+  });
+  if (!safeEqual({ expected, presented: digest })) {
     return null;
   }
   return { timestamp, digest };

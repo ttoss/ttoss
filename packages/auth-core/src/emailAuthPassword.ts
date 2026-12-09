@@ -51,7 +51,7 @@ export const createPasswordHandlers = (
 
     const user = await userStore.create({
       email,
-      passwordHash: await hashPassword(password),
+      passwordHash: await hashPassword({ password }),
       emailVerified: false,
     });
 
@@ -91,7 +91,7 @@ export const createPasswordHandlers = (
       return error(401, 'invalid_credentials', INVALID_CREDENTIALS);
     }
 
-    if (!(await comparePassword(password, user.passwordHash))) {
+    if (!(await comparePassword({ password, storedHash: user.passwordHash }))) {
       return error(401, 'invalid_credentials', INVALID_CREDENTIALS);
     }
 
@@ -110,7 +110,7 @@ export const createPasswordHandlers = (
     if (needsRehash(user.passwordHash)) {
       await userStore.update({
         id: user.id,
-        passwordHash: await hashPassword(password),
+        passwordHash: await hashPassword({ password }),
       });
     }
 

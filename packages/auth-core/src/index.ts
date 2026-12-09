@@ -42,7 +42,14 @@ export {
   encryptValue,
   generateEncryptionKey,
 } from './encryption';
-export { comparePassword, hashPassword, needsRehash } from './hash';
+export {
+  comparePassword,
+  hashPassword,
+  needsRehash,
+  safeEqual,
+  sha256Base64Url,
+  sha256Hex,
+} from './hash';
 export {
   type JwtClaimOptions,
   type JwtExpiryArgs,
@@ -63,8 +70,6 @@ export {
   createMemoryUserStore,
 } from './memoryStores';
 export {
-  buildAuthorizationServerMetadata,
-  buildProtectedResourceMetadata,
   generateAuthorizationCode,
   type GeneratedAuthorizationCode,
   hashAuthorizationCode,
@@ -72,8 +77,6 @@ export {
   OAuthError,
   type OAuthErrorCode,
   oauthErrorCodes,
-  type Rfc8414Metadata,
-  type Rfc9728Metadata,
   validateRedirectUri,
   verifyClientSecret,
   verifyPkceChallenge,
@@ -129,11 +132,6 @@ export {
   type PendingAuthorization,
   type PendingAuthorizationStore,
 } from './pendingConsent';
-export {
-  type ConsentStoreQuery,
-  createPostgresConsentStore,
-  type CreatePostgresConsentStoreOptions,
-} from './postgresConsentStore';
 export {
   type ProtectedResourceMetadata,
   protectedResourceMetadataDocument,

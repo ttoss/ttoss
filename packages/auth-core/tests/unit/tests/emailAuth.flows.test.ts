@@ -73,7 +73,7 @@ test('it should reset a password and let the new one sign in', async () => {
     users: [
       {
         email: 'user@example.com',
-        passwordHash: await hashPassword('old-password'),
+        passwordHash: await hashPassword({ password: 'old-password' }),
         emailVerified: true,
       },
     ],
@@ -261,7 +261,7 @@ test('it should fold enrichSession into every issued session', async () => {
     users: [
       {
         email: 'user@example.com',
-        passwordHash: await hashPassword('a-good-password'),
+        passwordHash: await hashPassword({ password: 'a-good-password' }),
       },
     ],
     hooks: {

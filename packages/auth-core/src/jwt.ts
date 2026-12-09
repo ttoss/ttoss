@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 
 import { decode, encode } from './encodeDecode';
+import { safeEqual } from './hash';
 import {
   type JsonWebKeySet,
   type SigningKey,
@@ -142,9 +143,10 @@ const verifyHs256 = (args: {
   if (args.alg !== HS256) {
     return false;
   }
-  const a = Buffer.from(args.signature);
-  const b = Buffer.from(hmac(args.input, args.secret));
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  return safeEqual({
+    expected: hmac(args.input, args.secret),
+    presented: args.signature,
+  });
 };
 
 const verifyAsymmetric = (args: {

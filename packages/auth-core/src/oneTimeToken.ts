@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 
+import { safeEqual, sha256Hex } from './hash';
+
 /**
  * Primitives for single-use, expiring tokens — the building block for magic
  * links, email verification, and password reset flows.
@@ -63,7 +65,7 @@ export type OneTimeToken = {
 };
 
 export const hashOneTimeToken = (token: string): string => {
-  return crypto.createHash('sha256').update(token).digest('hex');
+  return sha256Hex(token);
 };
 
 /**
@@ -171,10 +173,8 @@ export const verifyOneTimeToken = (args: {
   if (args.expires.getTime() <= Date.now()) {
     return false;
   }
-  const a = Buffer.from(hashOneTimeToken(args.token), 'hex');
-  const b = Buffer.from(args.tokenHash, 'hex');
-  if (a.length !== b.length) {
-    return false;
-  }
-  return crypto.timingSafeEqual(a, b);
+  return safeEqual({
+    expected: args.tokenHash,
+    presented: hashOneTimeToken(args.token),
+  });
 };

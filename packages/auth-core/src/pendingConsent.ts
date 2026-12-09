@@ -1,6 +1,7 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
 import { asString } from './authenticateClient';
+import { safeEqual, sha256Hex } from './hash';
 import type {
   ClientStore,
   OAuthClient,
@@ -114,10 +115,6 @@ const generateId = (): string => {
   return randomBytes(32).toString('base64url');
 };
 
-const hashSecret = (secret: string): string => {
-  return createHash('sha256').update(secret).digest('hex');
-};
-
 const secretMatches = ({
   secret,
   hash,
@@ -125,11 +122,7 @@ const secretMatches = ({
   secret: string;
   hash: string;
 }): boolean => {
-  const presented = Buffer.from(hashSecret(secret), 'hex');
-  const expected = Buffer.from(hash, 'hex');
-  return (
-    presented.length === expected.length && timingSafeEqual(presented, expected)
-  );
+  return safeEqual({ expected: hash, presented: sha256Hex(secret) });
 };
 
 const sameScopes = (a: string[], b: string[]): boolean => {
@@ -439,7 +432,7 @@ export async function approveConsentRequest({
     approval: {
       subject,
       scopes: granted,
-      resumeSecretHash: hashSecret(resumeSecret),
+      resumeSecretHash: sha256Hex(resumeSecret),
     },
   });
   if (!recorded) {

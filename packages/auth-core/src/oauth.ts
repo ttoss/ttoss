@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 
 import { ExpectedError } from '@ttoss/errors';
 
+import { safeEqual, sha256Base64Url, sha256Hex } from './hash';
+
 // ---------------------------------------------------------------------------
 // PKCE (RFC 7636) — S256 only; `plain` is rejected
 // ---------------------------------------------------------------------------
@@ -26,11 +28,7 @@ export const verifyPkceChallenge = (args: {
   if (!args.codeVerifier || !args.codeChallenge) {
     return false;
   }
-  const expected = crypto
-    .createHash('sha256')
-    .update(args.codeVerifier)
-    .digest('base64url');
-  return expected === args.codeChallenge;
+  return sha256Base64Url(args.codeVerifier) === args.codeChallenge;
 };
 
 // ---------------------------------------------------------------------------
@@ -49,7 +47,7 @@ export type GeneratedAuthorizationCode = {
  * Use this at consumption time to look up the stored record by hash.
  */
 export const hashAuthorizationCode = (args: { code: string }): string => {
-  return crypto.createHash('sha256').update(args.code).digest('hex');
+  return sha256Hex(args.code);
 };
 
 /**
@@ -68,27 +66,6 @@ export const generateAuthorizationCode = (): GeneratedAuthorizationCode => {
 // ---------------------------------------------------------------------------
 
 /**
- * Compares two secrets without leaking their contents through timing. Length is
- * still observable, as it is everywhere else in this package.
- *
- * Internal: not re-exported from the package entry point.
- */
-export const timingSafeStringEqual = (
-  expected: string,
-  presented: string | undefined
-): boolean => {
-  if (!presented) {
-    return false;
-  }
-  const a = Buffer.from(expected, 'utf8');
-  const b = Buffer.from(presented, 'utf8');
-  if (a.length !== b.length) {
-    return false;
-  }
-  return crypto.timingSafeEqual(a, b);
-};
-
-/**
  * Hashes a `client_secret` with SHA-256 (hex output).
  *
  * Plain SHA-256 is the right primitive here, not `hashPassword`'s PBKDF2: a
@@ -96,7 +73,7 @@ export const timingSafeStringEqual = (
  * low-entropy guess space for a key-derivation function to slow down.
  */
 export const hashClientSecret = (args: { clientSecret: string }): string => {
-  return crypto.createHash('sha256').update(args.clientSecret).digest('hex');
+  return sha256Hex(args.clientSecret);
 };
 
 /**
@@ -115,15 +92,10 @@ export const verifyClientSecret = (args: {
   if (!args.clientSecret) {
     return false;
   }
-  const a = Buffer.from(
-    hashClientSecret({ clientSecret: args.clientSecret }),
-    'hex'
-  );
-  const b = Buffer.from(args.clientSecretHash, 'hex');
-  if (a.length !== b.length) {
-    return false;
-  }
-  return crypto.timingSafeEqual(a, b);
+  return safeEqual({
+    expected: args.clientSecretHash,
+    presented: hashClientSecret({ clientSecret: args.clientSecret }),
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -183,70 +155,3 @@ export class OAuthError extends ExpectedError<OAuthErrorCode> {
     super(args.description, { code: args.code });
   }
 }
-
-// ---------------------------------------------------------------------------
-// Discovery document builders (RFC 8414 / RFC 9728) — pure object builders
-// ---------------------------------------------------------------------------
-
-export type Rfc8414Metadata = {
-  issuer: string;
-  authorization_endpoint: string;
-  token_endpoint: string;
-  registration_endpoint?: string;
-  response_types_supported: ['code'];
-  grant_types_supported: ['authorization_code'];
-  code_challenge_methods_supported: ['S256'];
-  token_endpoint_auth_methods_supported: ['none'];
-};
-
-export type Rfc9728Metadata = {
-  resource: string;
-  authorization_servers: string[];
-};
-
-/**
- * Builds an RFC 8414 Authorization Server Metadata object.
- *
- * Advertises only the `code` response type, `authorization_code` grant,
- * `S256` PKCE, and the `none` token endpoint auth method — matching the
- * MCP auth spec requirements.
- */
-export const buildAuthorizationServerMetadata = (args: {
-  /** The authorization server's issuer identifier URI. */
-  issuer: string;
-  /** URL of the authorization endpoint. */
-  authorizationEndpoint: string;
-  /** URL of the token endpoint. */
-  tokenEndpoint: string;
-  /** URL of the dynamic client registration endpoint (optional). */
-  registrationEndpoint?: string;
-}): Rfc8414Metadata => {
-  const meta: Rfc8414Metadata = {
-    issuer: args.issuer,
-    authorization_endpoint: args.authorizationEndpoint,
-    token_endpoint: args.tokenEndpoint,
-    response_types_supported: ['code'],
-    grant_types_supported: ['authorization_code'],
-    code_challenge_methods_supported: ['S256'],
-    token_endpoint_auth_methods_supported: ['none'],
-  };
-  if (args.registrationEndpoint !== undefined) {
-    meta.registration_endpoint = args.registrationEndpoint;
-  }
-  return meta;
-};
-
-/**
- * Builds an RFC 9728 Protected Resource Metadata object.
- */
-export const buildProtectedResourceMetadata = (args: {
-  /** The protected resource's identifier URI. */
-  resource: string;
-  /** List of authorization server issuer URIs that protect this resource. */
-  authorizationServers: string[];
-}): Rfc9728Metadata => {
-  return {
-    resource: args.resource,
-    authorization_servers: args.authorizationServers,
-  };
-};
