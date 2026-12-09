@@ -1,6 +1,6 @@
 {
   "name": "@ttoss/auth-postgresdb",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Durable Postgres OAuth, access-token and email-auth stores and models for @ttoss/auth-core",
   "keywords": [
     "auth",

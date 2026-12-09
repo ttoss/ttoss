@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.11.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fauth-postgresdb%400.10.1...%40ttoss%2Fauth-postgresdb%400.11.0) (2026-12-09)
+
+### Features
+
+- **auth-postgresdb:** auth stores for tokens, rate limits and users; refresh token families ([#1511](https://github.com/ttoss/ttoss/issues/1511)) ([bf8c2c5](https://github.com/ttoss/ttoss/commit/bf8c2c5d7bf5bbb7358101f34b8e819fb38b3f6c))
+
 ## [0.10.1](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fauth-postgresdb%400.10.0...%40ttoss%2Fauth-postgresdb%400.10.1) (2026-12-09)
 
 **Note:** Version bump only for package @ttoss/auth-postgresdb
