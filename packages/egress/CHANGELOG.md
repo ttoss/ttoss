@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.3.1](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fegress%400.3.0...%40ttoss%2Fegress%400.3.1) (2026-12-09)
+
+### Bug Fixes
+
+- **egress:** recognise a connect-time refusal on the global fetch ([#1509](https://github.com/ttoss/ttoss/issues/1509)) ([3141d23](https://github.com/ttoss/ttoss/commit/3141d2336426bc2765849535e72187dbffbe6fb5))
+
 # [0.3.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fegress%400.2.0...%40ttoss%2Fegress%400.3.0) (2026-12-09)
 
 ### Features
