@@ -1,4 +1,10 @@
-import { fetch, Headers, type RequestInit, type Response } from 'undici';
+import {
+  type Dispatcher,
+  fetch as undiciFetch,
+  Headers,
+  type RequestInit,
+  type Response,
+} from 'undici';
 
 import { type EgressAllowlist, EMPTY_ALLOWLIST } from './allowlist';
 import { checkDestination, DEFAULT_NOUN } from './assertEgressAllowed';
@@ -25,6 +31,18 @@ const CREDENTIAL_HEADERS = [
   'x-amz-security-token',
 ];
 
+/**
+ * The agent `egressFetch` dials through. It is global `fetch`'s
+ * `RequestInit['dispatcher']` where `@types/node` bundles undici-types 8.
+ */
+export type EgressDispatcher = Dispatcher;
+
+/** A `fetch` the request runs on, called with the egress agent as `dispatcher`. */
+export type EgressTransport = (
+  input: string,
+  init: RequestInit
+) => Promise<Response>;
+
 export type EgressFetchOptions = {
   allowlist?: EgressAllowlist;
   /** Redirects followed before giving up; default 5. */
@@ -39,6 +57,11 @@ export type EgressFetchOptions = {
   credentialHeaders?: readonly string[];
   /** Headers dropped on every redirect, to any origin. */
   strippedOnEveryRedirect?: readonly string[];
+  /**
+   * The `fetch` each hop runs on; default undici's. A global `fetch` must
+   * come from a Node whose bundled undici accepts this package's `Agent`.
+   */
+  fetch?: EgressTransport;
 };
 
 export type EgressFetch = (
@@ -75,6 +98,22 @@ const nextHop = (args: {
   return { method: 'GET', body: undefined, headers };
 };
 
+const redirectTarget = (args: {
+  location: string;
+  from: string;
+  noun: string;
+}): URL => {
+  try {
+    return new URL(args.location, args.from);
+  } catch {
+    throw new EgressBlockedError({
+      reason: 'redirect',
+      message: `${args.noun} redirected to an invalid Location "${args.location}".`,
+      url: args.from,
+    });
+  }
+};
+
 const findRefusal = (error: unknown): EgressBlockedError | undefined => {
   let current: unknown = error;
   while (current instanceof Error) {
@@ -85,15 +124,17 @@ const findRefusal = (error: unknown): EgressBlockedError | undefined => {
 };
 
 /**
- * A `fetch` (undici's) that checks the URL and every redirect hop, and checks
- * the dialled address again at connect. Redirects are followed manually:
- * `redirect: 'follow'` would reach a `Location` unchecked.
+ * A `fetch` that checks the URL and every redirect hop, and checks the
+ * dialled address again at connect. Redirects are followed here, since
+ * undici's own following would reach a `Location` unchecked; with
+ * `redirect: 'manual'` the 3xx is returned unfollowed.
  */
 export const egressFetch = (options: EgressFetchOptions = {}): EgressFetch => {
   const allowlist = options.allowlist ?? EMPTY_ALLOWLIST;
   const noun = options.noun ?? DEFAULT_NOUN;
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
-  let agent: ReturnType<typeof createEgressAgent> | undefined;
+  const transport = options.fetch ?? undiciFetch;
+  let agent: EgressDispatcher | undefined;
 
   const send = async (args: {
     url: string;
@@ -101,10 +142,10 @@ export const egressFetch = (options: EgressFetchOptions = {}): EgressFetch => {
   }): Promise<Response> => {
     const pin = await checkDestination({ url: args.url, allowlist, noun });
     options.onRequest?.();
-    if (!pin) return fetch(args.url, args.init);
+    if (!pin) return transport(args.url, args.init);
     agent ??= createEgressAgent({ allowlist });
     try {
-      return await fetch(args.url, { ...args.init, dispatcher: agent });
+      return await transport(args.url, { ...args.init, dispatcher: agent });
     } catch (error) {
       const refusal = findRefusal(error);
       if (!refusal) throw error;
@@ -135,19 +176,14 @@ export const egressFetch = (options: EgressFetchOptions = {}): EgressFetch => {
         init: { ...init, ...hop, redirect: 'manual' },
       });
       const location = response.headers.get('location');
-      if (location === null || !REDIRECT_STATUSES.has(response.status)) {
+      if (
+        init.redirect === 'manual' ||
+        location === null ||
+        !REDIRECT_STATUSES.has(response.status)
+      ) {
         return response;
       }
-      let target: URL;
-      try {
-        target = new URL(location, currentUrl);
-      } catch {
-        throw new EgressBlockedError({
-          reason: 'redirect',
-          message: `${noun} redirected to an invalid Location "${location}".`,
-          url: currentUrl,
-        });
-      }
+      const target = redirectTarget({ location, from: currentUrl, noun });
       hop = nextHop({
         status: response.status,
         from: new URL(currentUrl),

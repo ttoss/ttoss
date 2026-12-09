@@ -57,6 +57,11 @@ const tokens = await client.exchangeCode({
 });
 ```
 
+`exchangeCode` sends `redirect_uri` only when given `redirectUri`, which must
+be the one the authorization request carried. Omit it for a code whose
+authorization request named none, such as a GitHub App installation callback:
+GitHub refuses a `redirect_uri` the code was not issued for.
+
 `extraParams` on `buildAuthUrl` adds provider-specific query parameters; a
 standard parameter (`client_id`, `response_type`, `redirect_uri`, `scope`,
 `state`, the PKCE pair) always wins over one of the same name.
@@ -173,6 +178,21 @@ const accessToken = await client.getValidToken(
   }
 );
 ```
+
+## Tenant-configured endpoints
+
+When a tenant chooses the authorization server, its token and revocation URLs are tenant-supplied: pass a guarded `fetch`, such as `egressFetch` from [`@ttoss/egress`](https://ttoss.dev/docs/modules/packages/egress), so each request reaches the public internet only, checked on every redirect hop and again at connect:
+
+```ts
+import { egressFetch } from '@ttoss/egress';
+
+const client = createOAuthClient({
+  ...provider,
+  fetch: egressFetch({ noun: 'Token endpoint' }),
+});
+```
+
+`fetch` is typed `OAuthFetch`, the part of `fetch` the client uses, so the global `fetch` and `egressFetch` both fit without a cast. This package does not depend on `@ttoss/egress`.
 
 ## API
 

@@ -2,6 +2,34 @@
 export type TokenEndpointAuthMethod =
   'client_secret_post' | 'client_secret_basic' | 'none';
 
+/** The answer of an {@link OAuthFetch}: the part of `Response` the client reads. */
+export interface OAuthFetchResponse {
+  ok: boolean;
+  status: number;
+  headers: { get: (name: string) => string | null };
+  body: {
+    getReader(): {
+      read(): Promise<
+        { done: true; value?: unknown } | { done: false; value: Uint8Array }
+      >;
+      cancel(): Promise<void>;
+    };
+  } | null;
+}
+
+/**
+ * The part of `fetch` the client uses, so the global `fetch` and a guarded one
+ * such as `@ttoss/egress`'s `egressFetch` both fit without a cast.
+ */
+export type OAuthFetch = (
+  input: string,
+  init: {
+    method: string;
+    headers: Record<string, string>;
+    body: URLSearchParams;
+  }
+) => Promise<OAuthFetchResponse>;
+
 /**
  * Overrides for providers that deviate from the RFC 6749 parameter names and
  * conventions. Every field is optional; unset fields fall back to the standard
@@ -70,7 +98,7 @@ export interface OAuthProvider {
    * The `fetch` every endpoint request goes through. Default: the global one.
    * Pass a guarded one when the endpoints are configured by tenants.
    */
-  fetch?: typeof fetch;
+  fetch?: OAuthFetch;
   /** Largest token endpoint answer read, in bytes. Default: 1 MiB. */
   maxResponseBytes?: number;
   /** Overrides for providers that deviate from RFC 6749 parameter names. */

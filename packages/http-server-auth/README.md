@@ -23,7 +23,7 @@ app.use(
     strategies: ['jwt', 'apiToken', 'system'],
 
     jwt: {
-      secret: process.env.JWT_SECRET,
+      secret: process.env.JWT_SECRET, // or jwks for EdDSA / ES256 tokens
       audience: 'https://api.example.com', // or null to skip the check
       issuer: 'https://auth.example.com', // or null to skip the check
     },
@@ -97,6 +97,25 @@ app.use(
 );
 ```
 
+## Asymmetric tokens (JWKS)
+
+Give the `jwt` strategy `jwks` instead of `secret` to accept `EdDSA` or `ES256` tokens: the token's header `kid` picks the public key, and the key fixes the algorithm, so an HS256 token is refused. `jwks` is a JWKS document, or a function returning one (sync or async) that is called per request, so a rotated key set stays current.
+
+```ts
+import { createSigningKeySet } from '@ttoss/http-server-auth';
+
+const keySet = createSigningKeySet({ keys, retiredKeyTtl: 3600 });
+
+app.use(
+  authMiddleware({
+    strategies: ['jwt'],
+    jwt: { jwks: keySet.jwks, audience, issuer },
+  })
+);
+```
+
+For a third party's keys, return its `jwks_uri` document from the function and cache it; a resolver that throws yields `401`. For an OIDC provider discovered by issuer, use the `oauth` strategy with `createOidcVerifier` from `@ttoss/auth-core/oidc`.
+
 ## Context types
 
 On successful authentication the middleware sets:
@@ -119,13 +138,15 @@ type AuthenticatedUser = {
 1. Reads `Authorization: Bearer <token>`; missing header → 401 if `required`.
 2. If `allowedOrigins` is configured and the `Origin` header doesn't match → 403. Requests without an Origin header are never rejected.
 3. Tries each strategy in `strategies` order; first match wins.
-   - `jwt` — verifies HS256 JWT via `@ttoss/auth-core verifyJwt`, which refuses a token without `exp`, with a future `nbf`, or whose `aud` / `iss` differ from `jwt.audience` / `jwt.issuer` (both required; `null` skips a check) or whose header `typ` differs from `jwt.typ` when set; `jwt.clockToleranceSeconds` allows clock skew. Maps `sub`/`email` to user (override with `jwt.mapPayload(payload, ctx)`).
+   - `jwt` — verifies a JWT via `@ttoss/auth-core verifyJwt`: HS256 against `jwt.secret`, or `EdDSA` / `ES256` against `jwt.jwks` (see [Asymmetric tokens](#asymmetric-tokens-jwks)). `verifyJwt` refuses a token without `exp`, with a future `nbf`, or whose `aud` / `iss` differ from `jwt.audience` / `jwt.issuer` (both required; `null` skips a check) or whose header `typ` differs from `jwt.typ` when set; `jwt.clockToleranceSeconds` allows clock skew. The user is the token's claims, with `id` set to `sub`.
    - `apiToken` — hashes the token (SHA-256) and calls `apiToken.lookup(hash, ctx)`.
    - `system` — constant-time comparison against `system.secret`.
-   - `oauth` — verifies an OAuth provider's Bearer token via `oauth.verify(token, ctx)` (wrap Cognito/Auth0/your own verifier); maps the payload to the user (claims like `scope` are preserved on `ctx.state.user`). A verified token missing an `oauth.requiredScopes` entry yields `403`.
+   - `oauth` — verifies an OAuth provider's Bearer token via `oauth.verify(token, ctx)` (wrap Cognito/Auth0/your own verifier); the user is the verified payload with `id` set to `sub`, so claims like `scope` stay on `ctx.state.user`. A verified token missing an `oauth.requiredScopes` entry yields `403`.
 4. All strategies fail and `required` → 401. Failure reason is never leaked. Set `resourceMetadataUrl` to advertise the authorization server on `401` via `WWW-Authenticate` (RFC 9728).
 
-Both `apiToken.lookup` and `jwt.mapPayload` receive the Koa `ctx` as a second argument, enabling request-scoped work (e.g. reading a per-request connection off `ctx.db` or updating `lastUsedAt`). The single-argument signatures keep working — `ctx` is purely additive.
+`jwt.mapPayload(payload, ctx)` and `oauth.mapPayload(payload, ctx)` replace the claims with the fields they return (`null` rejects the token), but `id` is always the token's `sub`: neither a claim nor `mapPayload` can authenticate a request as another user. Keep an application id derived from the subject under another field.
+
+`apiToken.lookup` and both `mapPayload` functions receive the Koa `ctx` as a second argument, enabling request-scoped work (e.g. reading a per-request connection off `ctx.db` or updating `lastUsedAt`).
 
 ## Email and password flows
 

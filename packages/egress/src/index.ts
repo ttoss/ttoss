@@ -22,9 +22,11 @@ export {
 } from './cappedBody';
 export {
   DEFAULT_MAX_REDIRECTS,
+  type EgressDispatcher,
   type EgressFetch,
   egressFetch,
   type EgressFetchOptions,
+  type EgressTransport,
 } from './egressFetch';
 export {
   EgressBlockedError,

@@ -1,5 +1,6 @@
 import { OAuthTokenError } from './errors';
 import type {
+  OAuthFetchResponse,
   OAuthProvider,
   TokenRecord,
   TokenResponse,
@@ -52,8 +53,11 @@ export interface BuildAuthUrlOptions {
 export interface ExchangeCodeOptions {
   /** Authorization code received on the callback. */
   code: string;
-  /** Must match the `redirectUri` used to build the authorization URL. */
-  redirectUri: string;
+  /**
+   * The `redirectUri` the authorization request carried; omit it when that
+   * request named none, and no `redirect_uri` is sent (RFC 6749 §4.1.3).
+   */
+  redirectUri?: string;
   /** The PKCE verifier whose challenge went on the authorization URL. */
   codeVerifier?: string;
 }
@@ -103,7 +107,7 @@ export interface OAuthClient {
 
 /** The answer's text, refused past `maxBytes` without reading the rest. */
 const readText = async (args: {
-  response: Response;
+  response: OAuthFetchResponse;
   maxBytes: number;
 }): Promise<string | null> => {
   const reader = args.response.body?.getReader();
@@ -351,7 +355,7 @@ export const createOAuthClient = (provider: OAuthProvider): OAuthClient => {
         body: {
           grant_type: 'authorization_code',
           code,
-          redirect_uri: redirectUri,
+          ...(redirectUri ? { redirect_uri: redirectUri } : {}),
           ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
         },
       });

@@ -37,8 +37,11 @@ describe('createOidcVerifier', () => {
 
     const payload = await verify('token-1');
 
-    expect(discoverOidcConfiguration).toHaveBeenCalledWith(ISSUER);
-    expect(createRemoteJWKSet).toHaveBeenCalledWith(new URL(JWKS_URI));
+    expect(discoverOidcConfiguration).toHaveBeenCalledWith({ issuer: ISSUER });
+    expect(createRemoteJWKSet).toHaveBeenCalledWith(
+      new URL(JWKS_URI),
+      undefined
+    );
     expect(jwtVerify).toHaveBeenCalledWith('token-1', 'jwks-set', {
       issuer: ISSUER,
     });

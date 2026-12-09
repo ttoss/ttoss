@@ -1,0 +1,154 @@
+import { egressFetch, parseEgressAllowlist } from 'src/index';
+import { Agent, fetch as undiciFetch } from 'undici';
+
+import { answerDns, closeServer, refusal, startServer } from './helpers';
+
+const loopback = parseEgressAllowlist('127.0.0.1');
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+describe("egressFetch with redirect: 'manual'", () => {
+  test('returns the 3xx with its body, unfollowed and with the method kept', async () => {
+    let followed = false;
+    let method: string | undefined;
+    const { server, origin } = await startServer((req, res) => {
+      if (req.url === '/next') {
+        followed = true;
+        res.end('followed');
+        return;
+      }
+      method = req.method;
+      res.writeHead(302, { Location: '/next' });
+      res.end('moved');
+    });
+    try {
+      const response = await egressFetch({ allowlist: loopback })(origin, {
+        method: 'POST',
+        body: 'payload',
+        redirect: 'manual',
+      });
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe('/next');
+      await expect(response.text()).resolves.toBe('moved');
+      expect(method).toBe('POST');
+      expect(followed).toBe(false);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  test('returns the 3xx with maxRedirects 0', async () => {
+    const { server, origin } = await startServer((_req, res) => {
+      res.writeHead(301, { Location: '/elsewhere' });
+      res.end('moved');
+    });
+    try {
+      const response = await egressFetch({
+        allowlist: loopback,
+        maxRedirects: 0,
+      })(origin, { redirect: 'manual' });
+      expect(response.status).toBe(301);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  test('still refuses before the request', async () => {
+    const error = await refusal(
+      egressFetch()('http://127.0.0.1/', { redirect: 'manual' })
+    );
+    expect(error.reason).toBe('non_public_address');
+  });
+
+  test('still refuses at connect', async () => {
+    const { server, port } = await startServer((_req, res) => {
+      res.end('SECRET');
+    });
+    answerDns({ checked: '93.184.216.34', connected: '127.0.0.1' });
+    try {
+      const error = await refusal(
+        egressFetch()(`http://rebind.example:${port}/`, { redirect: 'manual' })
+      );
+      expect(error.reason).toBe('non_public_address');
+      expect(error.address).toBe('127.0.0.1');
+    } finally {
+      await closeServer(server);
+    }
+  });
+});
+
+describe('egressFetch on an injected fetch', () => {
+  const injected = () => {
+    return jest.fn(undiciFetch);
+  };
+
+  test('runs the request on it with the egress agent as dispatcher', async () => {
+    const { server, port } = await startServer((_req, res) => {
+      res.end('injected');
+    });
+    answerDns({ checked: '127.0.0.1', connected: '127.0.0.1' });
+    const fetch = injected();
+    try {
+      const response = await egressFetch({
+        allowlist: parseEgressAllowlist('127.0.0.0/8'),
+        fetch,
+      })(`http://pinned.example:${port}/hook`, {
+        method: 'POST',
+        body: 'payload',
+        headers: { 'X-Trace': 'kept' },
+      });
+      await expect(response.text()).resolves.toBe('injected');
+      expect(fetch).toHaveBeenCalledTimes(1);
+      const [url, init] = fetch.mock.calls[0];
+      expect(url).toBe(`http://pinned.example:${port}/hook`);
+      expect(init?.method).toBe('POST');
+      expect(init?.body).toBe('payload');
+      expect(new Headers(init?.headers).get('x-trace')).toBe('kept');
+      expect(init?.dispatcher).toBeInstanceOf(Agent);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  test('runs a request to an address literal on it without a dispatcher', async () => {
+    const { server, origin } = await startServer((_req, res) => {
+      res.end('literal');
+    });
+    const fetch = injected();
+    try {
+      const response = await egressFetch({ allowlist: loopback, fetch })(
+        origin
+      );
+      await expect(response.text()).resolves.toBe('literal');
+      expect(fetch.mock.calls[0][1]?.dispatcher).toBeUndefined();
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  test('surfaces a refusal at connect as an EgressBlockedError', async () => {
+    let reached = false;
+    const { server, port } = await startServer((_req, res) => {
+      reached = true;
+      res.end('SECRET');
+    });
+    answerDns({ checked: '93.184.216.34', connected: '127.0.0.1' });
+    const fetch = injected();
+    try {
+      const error = await refusal(
+        egressFetch({ fetch, noun: 'Webhook URL' })(
+          `http://rebind.example:${port}/`
+        )
+      );
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(error.reason).toBe('non_public_address');
+      expect(error.address).toBe('127.0.0.1');
+      expect(error.message).toMatch(/^Webhook URL /);
+      expect(reached).toBe(false);
+    } finally {
+      await closeServer(server);
+    }
+  });
+});

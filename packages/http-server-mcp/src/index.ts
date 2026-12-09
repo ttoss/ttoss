@@ -16,7 +16,7 @@ import { authMiddleware } from '@ttoss/http-server-auth';
 import type Koa from 'koa';
 
 import { ApiError, errorBodyMessage, readText } from './apiError';
-import { getIdentity, requestContextStore } from './context';
+import { type ApiFetch, getIdentity, requestContextStore } from './context';
 import { createMcpRequestServer } from './serveMcpRequest';
 
 type Context = Koa.Context;
@@ -144,8 +144,7 @@ export interface McpAuthOptions {
    *
    * Applies uniformly regardless of whether verification is done via
    * `cognitoUserPool`, a custom `verifyToken`, or `@ttoss/auth-core/oidc`'s
-   * `createOidcVerifier` (which intentionally leaves audience validation to
-   * the caller for this reason).
+   * `createOidcVerifier` (whose own `audience` option is optional).
    *
    * @example 'https://mcp.example.com'
    */
@@ -345,7 +344,7 @@ export const apiCall = async (
     headers['Content-Type'] = 'application/json';
   }
 
-  const response = await fetch(resolvedUrl, {
+  const response = await (context?.fetch ?? fetch)(resolvedUrl, {
     method,
     headers,
     body: hasBody ? JSON.stringify(options!.body) : undefined,
@@ -383,6 +382,7 @@ export const apiCall = async (
   return response.text();
 };
 
+export type { ApiFetch } from './context';
 export { getApiHeaders, getIdentity, getRequestLocale } from './context';
 
 /**
@@ -581,6 +581,12 @@ export interface McpRouterOptions {
   getApiHeaders?: (ctx: Context) => Record<string, string>;
 
   /**
+   * The `fetch` every `apiCall` within a request runs on. Default: the global
+   * one. Pass a guarded `fetch` when a tool calls URLs a tenant chose.
+   */
+  fetch?: ApiFetch;
+
+  /**
    * OAuth / JWT authentication configuration for the MCP endpoint.
    *
    * When set, incoming MCP requests must include a valid Bearer token in the
@@ -670,11 +676,13 @@ export const createMcpRouter = (
     streaming,
     apiBaseUrl,
     getApiHeaders,
+    fetch: apiFetch,
     auth,
   } = options;
   const needsContext =
     apiBaseUrl !== undefined ||
     getApiHeaders !== undefined ||
+    apiFetch !== undefined ||
     auth !== undefined;
 
   // Serves each request over the protocol revision it actually speaks, and
@@ -799,7 +807,7 @@ export const createMcpRouter = (
 
     if (needsContext || acceptLanguage) {
       await requestContextStore.run(
-        { apiBaseUrl, apiHeaders, identity, acceptLanguage },
+        { apiBaseUrl, apiHeaders, fetch: apiFetch, identity, acceptLanguage },
         runRequest
       );
     } else {

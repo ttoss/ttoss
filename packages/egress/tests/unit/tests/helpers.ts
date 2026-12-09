@@ -3,6 +3,8 @@ import dnsPromises from 'node:dns/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { EgressBlockedError } from 'src/index';
+
 /**
  * Starts an HTTP server on loopback. Every destination here is one the guard
  * blocks by default, so the allowlist is what the assertions exercise.
@@ -64,4 +66,20 @@ export const answerDns = (args: {
   jest
     .spyOn(dns, 'lookup')
     .mockImplementation(connected as unknown as typeof dns.lookup);
+};
+
+/** The `EgressBlockedError` a call rejects with; anything else fails the test. */
+export const refusal = async (
+  call: Promise<unknown>
+): Promise<EgressBlockedError> => {
+  const error: unknown = await call.then(
+    () => {
+      throw new Error('expected a refusal');
+    },
+    (error_: unknown) => {
+      return error_;
+    }
+  );
+  if (!(error instanceof EgressBlockedError)) throw error;
+  return error;
 };

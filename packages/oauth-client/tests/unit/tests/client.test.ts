@@ -97,6 +97,19 @@ describe('exchangeCode', () => {
     expect(body.get('code')).toBe('auth-code');
     expect(body.get('client_id')).toBe('my-client-id');
     expect(body.get('client_secret')).toBe('my-client-secret');
+    expect(body.get('redirect_uri')).toBe('https://app.example/callback');
+  });
+
+  test('sends no redirect_uri when the authorization request named none', async () => {
+    const fetchMock = mockFetchOnce(tokenJson);
+    const client = createOAuthClient(provider);
+
+    await client.exchangeCode({ code: 'install-code' });
+
+    const [, init] = fetchMock.mock.calls[0];
+    const body = init.body as URLSearchParams;
+    expect(body.get('code')).toBe('install-code');
+    expect(body.has('redirect_uri')).toBe(false);
   });
 
   test('throws when the token endpoint returns a non-ok status', async () => {
