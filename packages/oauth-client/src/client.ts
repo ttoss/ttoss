@@ -39,8 +39,11 @@ const defaultParseTokenResponse: TokenResponseParser = (raw) => {
 export interface BuildAuthUrlOptions {
   /** Where the provider redirects the user back to after consent. */
   redirectUri: string;
-  /** Requested scope(s). An array is joined with the provider's separator. */
-  scope: string | string[];
+  /**
+   * Requested scope(s). An array is joined with the provider's separator; an
+   * empty or absent scope sends no `scope` parameter.
+   */
+  scope?: string | string[];
   /** Opaque CSRF value (see `generateState`); persist it and verify it on callback. */
   state: string;
   /** PKCE S256 challenge (see `generatePkce`). */
@@ -292,7 +295,8 @@ const buildAuthUrl = (args: {
   url.searchParams.set(resolved.clientIdParam, resolved.provider.clientId);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('redirect_uri', options.redirectUri);
-  url.searchParams.set('scope', resolved.joinScope(options.scope));
+  const scope = options.scope ? resolved.joinScope(options.scope) : '';
+  if (scope) url.searchParams.set('scope', scope);
   url.searchParams.set('state', options.state);
   if (options.codeChallenge) {
     url.searchParams.set('code_challenge', options.codeChallenge);

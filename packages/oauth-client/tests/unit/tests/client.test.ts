@@ -71,6 +71,37 @@ describe('buildAuthUrl', () => {
     expect(url.searchParams.get('scope')).toBe('user.info.basic,video.publish');
     expect(url.searchParams.get('disable_auto_auth')).toBe('1');
   });
+
+  test.each([
+    ['omitted', undefined],
+    ['an empty string', ''],
+    ['an empty array', []],
+  ])('sends no scope when it is %s', (_label, scope) => {
+    const client = createOAuthClient(provider);
+    const url = new URL(
+      client.buildAuthUrl({
+        redirectUri: 'https://app.example/callback',
+        scope,
+        state: 'xyz',
+      })
+    );
+
+    expect(url.searchParams.has('scope')).toBe(false);
+  });
+
+  test('an empty scope leaves an extraParams scope in place', () => {
+    const client = createOAuthClient(provider);
+    const url = new URL(
+      client.buildAuthUrl({
+        redirectUri: 'https://app.example/callback',
+        scope: [],
+        state: 'xyz',
+        extraParams: { scope: 'openid' },
+      })
+    );
+
+    expect(url.searchParams.get('scope')).toBe('openid');
+  });
 });
 
 describe('exchangeCode', () => {
