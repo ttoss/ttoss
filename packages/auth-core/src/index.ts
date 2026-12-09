@@ -164,7 +164,10 @@ export {
   type SigningKeySetOptions,
 } from './signingKeySet';
 export {
+  DEFAULT_SIGNATURE_TOLERANCE_SECONDS,
   generateWebhookSecret,
+  signTimestampedWebhookPayload,
   signWebhookPayload,
+  verifyTimestampedWebhookSignature,
   verifyWebhookSignature,
 } from './webhookSignature';
