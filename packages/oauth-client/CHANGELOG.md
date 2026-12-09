@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.9.1](https://github.com/ttoss/ttoss/compare/%40ttoss%2Foauth-client%400.9.0...%40ttoss%2Foauth-client%400.9.1) (2026-12-09)
+
+**Note:** Version bump only for package @ttoss/oauth-client
+
 # 0.9.0 (2026-12-09)
 
 - feat(oauth-client)!: add pkce, client authentication methods, typed errors and revocation (#1495) ([86b61ae](https://github.com/ttoss/ttoss/commit/86b61ae316df7374aaa69ab36eb83581804cff0b)), closes [#1495](https://github.com/ttoss/ttoss/issues/1495)

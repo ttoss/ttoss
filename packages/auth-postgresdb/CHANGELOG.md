@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.9.2](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fauth-postgresdb%400.9.1...%40ttoss%2Fauth-postgresdb%400.9.2) (2026-12-09)
+
+**Note:** Version bump only for package @ttoss/auth-postgresdb
+
 ## 0.9.1 (2026-12-09)
 
 ### Bug Fixes
