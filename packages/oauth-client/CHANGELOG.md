@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 0.9.0 (2026-12-09)
+
+- feat(oauth-client)!: add pkce, client authentication methods, typed errors and revocation (#1495) ([86b61ae](https://github.com/ttoss/ttoss/commit/86b61ae316df7374aaa69ab36eb83581804cff0b)), closes [#1495](https://github.com/ttoss/ttoss/issues/1495)
+
+### Bug Fixes
+
+- **theme:** the Oca layout.container no longer forces a 1200px minimum width ([#1484](https://github.com/ttoss/ttoss/issues/1484)) ([f6451fa](https://github.com/ttoss/ttoss/commit/f6451fa058931fc6441a8a349ca159a1e2056278))
+
+### BREAKING CHANGES
+
+- TokenResponse.refreshToken and expiresIn are nullable and
+  TokenResponse gains scope; the default parser no longer turns a missing
+  field into the string "undefined" or NaN. A failure throws OAuthTokenError
+  instead of a plain Error. extraParams can no longer override a standard
+  parameter.
+
+  Step taken: 3 (add what is missing).
+
 # 0.8.0 (2026-11-28)
 
 ### Features

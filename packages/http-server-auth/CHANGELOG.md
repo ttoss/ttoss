@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 0.13.6 (2026-12-09)
+
+### Bug Fixes
+
+- **theme:** the Oca layout.container no longer forces a 1200px minimum width ([#1484](https://github.com/ttoss/ttoss/issues/1484)) ([f6451fa](https://github.com/ttoss/ttoss/commit/f6451fa058931fc6441a8a349ca159a1e2056278))
+
 ## [0.13.5](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-auth%400.13.4...%40ttoss%2Fhttp-server-auth%400.13.5) (2026-11-30)
 
 **Note:** Version bump only for package @ttoss/http-server-auth

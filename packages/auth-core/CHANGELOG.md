@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 0.30.0 (2026-12-09)
+
+### Bug Fixes
+
+- **theme:** the Oca layout.container no longer forces a 1200px minimum width ([#1484](https://github.com/ttoss/ttoss/issues/1484)) ([f6451fa](https://github.com/ttoss/ttoss/commit/f6451fa058931fc6441a8a349ca159a1e2056278))
+
+### Features
+
+- **auth-core:** timestamped webhook signatures; refuse an empty secret ([#1494](https://github.com/ttoss/ttoss/issues/1494)) ([611f599](https://github.com/ttoss/ttoss/commit/611f599987f711a399daaad5c5b9e75f9ed279fb))
+
 # 0.29.0 (2026-11-28)
 
 ### Features
