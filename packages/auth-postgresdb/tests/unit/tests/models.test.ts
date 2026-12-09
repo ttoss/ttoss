@@ -1,5 +1,5 @@
 import { Sequelize } from '@ttoss/postgresdb';
-import { oauthModels } from 'dist/index';
+import { authModels, oauthModels } from 'dist/index';
 
 /**
  * Registers the models against a Sequelize instance that never connects, which
@@ -9,7 +9,7 @@ const sequelize = new Sequelize({
   dialect: 'postgres',
   logging: false,
   define: { underscored: true },
-  models: Object.values(oauthModels),
+  models: [...Object.values(oauthModels), ...Object.values(authModels)],
 });
 
 afterAll(async () => {
@@ -88,4 +88,35 @@ test('keeps a live refresh token consumedAt nullable', () => {
   expect(
     oauthModels.OAuthRefreshToken.getAttributes().expiresAt?.allowNull
   ).toBe(false);
+});
+
+test.each([
+  [authModels.AuthAccessToken, 'auth_access_tokens', ['tokenHash']],
+  [authModels.AuthMailRequest, 'auth_mail_requests', ['id']],
+  [
+    authModels.AuthOneTimeToken,
+    'auth_one_time_tokens',
+    ['tokenHash', 'purpose'],
+  ],
+  [authModels.AuthUser, 'auth_users', ['id']],
+])(
+  '%# maps auth model to table %s keyed by %s',
+  (model, tableName, primaryKey) => {
+    expect(model.getTableName()).toBe(tableName);
+    expect(model.primaryKeyAttributes).toEqual(primaryKey);
+  }
+);
+
+test('stores auth tokens and passwords by hash only', () => {
+  for (const model of [
+    authModels.AuthAccessToken,
+    authModels.AuthOneTimeToken,
+  ]) {
+    const attributes = Object.keys(model.getAttributes());
+    expect(attributes).toContain('tokenHash');
+    expect(attributes).not.toContain('token');
+  }
+  const userAttributes = Object.keys(authModels.AuthUser.getAttributes());
+  expect(userAttributes).toContain('passwordHash');
+  expect(userAttributes).not.toContain('password');
 });

@@ -1,6 +1,6 @@
 # @ttoss/auth-postgresdb
 
-Durable Postgres persistence for the OAuth 2.1 authorization server in [`@ttoss/auth-core`](https://ttoss.dev/docs/modules/packages/auth-core): the Sequelize models for the RFC data model, plus the store adapters `createOAuthHandlers`, `createRefreshRotation`, and `createRedirectConsentOnAuthorize` expect.
+Durable Postgres persistence for [`@ttoss/auth-core`](https://ttoss.dev/docs/modules/packages/auth-core): the Sequelize models and store adapters for the OAuth 2.1 authorization server (`createOAuthHandlers`, `createRefreshRotation`, `createRedirectConsentOnAuthorize`), for opaque access tokens (`createAccessTokenVerifier`), and for email authentication (`createEmailAuth`).
 
 `@ttoss/auth-core` ships `Map`-backed stores for tests and local development; this package is what production swaps in behind the same interfaces, without reaching around your ORM to inject a raw `pg` query runner.
 
@@ -53,17 +53,48 @@ const authServer = oauthServer({
 
 Each store is also exported on its own (`createClientStore`, `createAuthCodeStore`, `createConsentStore`, `createPendingAuthorizationStore`, `createRefreshTokenStore`) for apps that register only some of the models.
 
+## Access tokens and email authentication
+
+Register `authModels` the same way, then build the remaining stores:
+
+```typescript
+import { authModels, createPostgresdbAuthStores } from '@ttoss/auth-postgresdb';
+import { initialize } from '@ttoss/postgresdb';
+
+export const db = await initialize({
+  models: { ...oauthModels, ...authModels },
+});
+
+export const {
+  accessTokenStore,
+  oneTimeTokenStore,
+  requestRateLimitStore,
+  userStore,
+} = createPostgresdbAuthStores({ db });
+```
+
+`oneTimeTokenStore`, `userStore` and `requestRateLimitStore` back `createEmailAuth` (`requestRateLimit: { store: requestRateLimitStore }`); `accessTokenStore` backs `createAccessTokenVerifier`. Each is also exported on its own (`createAccessTokenStore`, `createOneTimeTokenStore`, `createRequestRateLimitStore`, `createEmailAuthUserStore`).
+
+- **A link or code is redeemed once.** `oneTimeTokenStore.delete` returns whether its `DELETE` removed a row, so of concurrent redemptions only one signs in. `incrementAttempts` is one `UPDATE … SET attempts = attempts + 1`, so concurrent wrong guesses are all counted.
+- **The send rate limit holds for the fleet.** Every instance reads the same `auth_mail_requests` rows. Rows older than the rate-limit window are never read again; delete them on a schedule.
+- **One address, one user.** `auth_users.email` is unique, so two concurrent sign-ups of one address create one user.
+- **Access tokens never expire only when `expiresAt` is `null`.** The issuer's `createdAt` is kept in `issued_at`, apart from the row's own `created_at`.
+
 ## Schema
 
-| Model                       | Table                          | Primary key      |
-| --------------------------- | ------------------------------ | ---------------- |
-| `OAuthClient`               | `oauth_clients`                | `client_id`      |
-| `OAuthAuthCode`             | `oauth_auth_codes`             | `code_hash`      |
-| `OAuthConsent`              | `oauth_consents`               | `code_challenge` |
-| `OAuthPendingAuthorization` | `oauth_pending_authorizations` | `id`             |
-| `OAuthRefreshToken`         | `oauth_refresh_tokens`         | `token_hash`     |
+| Model                       | Table                          | Primary key             |
+| --------------------------- | ------------------------------ | ----------------------- |
+| `OAuthClient`               | `oauth_clients`                | `client_id`             |
+| `OAuthAuthCode`             | `oauth_auth_codes`             | `code_hash`             |
+| `OAuthConsent`              | `oauth_consents`               | `code_challenge`        |
+| `OAuthPendingAuthorization` | `oauth_pending_authorizations` | `id`                    |
+| `OAuthRefreshToken`         | `oauth_refresh_tokens`         | `token_hash`            |
+| `AuthAccessToken`           | `auth_access_tokens`           | `token_hash`            |
+| `AuthOneTimeToken`          | `auth_one_time_tokens`         | `(token_hash, purpose)` |
+| `AuthMailRequest`           | `auth_mail_requests`           | `id`                    |
+| `AuthUser`                  | `auth_users`                   | `id`                    |
 
-Every credential — authorization codes (`code_hash`), refresh tokens (`token_hash`), and client secrets (`client_secret_hash`) — is stored by SHA-256 hash, never in plaintext, so a database dump yields nothing replayable. `OAuthClient` keeps the registered RFC 7591 fields in their own columns and any additional submitted metadata in a `metadata` JSONB column, so a registration document round-trips unchanged.
+Every credential — authorization codes (`code_hash`), refresh, access and one-time tokens (`token_hash`), client secrets (`client_secret_hash`) and passwords (`password_hash`) — is stored by SHA-256 hash, never in plaintext, so a database dump yields nothing replayable. `OAuthClient` keeps the registered RFC 7591 fields in their own columns and any additional submitted metadata in a `metadata` JSONB column, so a registration document round-trips unchanged.
 
 ## Four traps these adapters absorb
 
