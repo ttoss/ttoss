@@ -15,16 +15,11 @@ const tokenJson = {
 };
 
 const mockFetchOnce = (body: unknown, init?: { ok?: boolean }) => {
-  const fetchMock = jest.fn().mockResolvedValue({
-    ok: init?.ok ?? true,
-    status: init?.ok === false ? 400 : 200,
-    statusText: init?.ok === false ? 'Bad Request' : 'OK',
-    json: async () => {
-      return body;
-    },
-    text: async () => {
-      return JSON.stringify(body);
-    },
+  const fetchMock = jest.fn().mockImplementation(async () => {
+    return new Response(JSON.stringify(body), {
+      status: init?.ok === false ? 400 : 200,
+      headers: { 'content-type': 'application/json' },
+    });
   });
   global.fetch = fetchMock as unknown as typeof fetch;
   return fetchMock;
@@ -92,6 +87,7 @@ describe('exchangeCode', () => {
       accessToken: 'new-access',
       refreshToken: 'new-refresh',
       expiresIn: 3600,
+      scope: ['read'],
       raw: tokenJson,
     });
 
