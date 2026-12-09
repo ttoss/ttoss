@@ -84,13 +84,22 @@ describe('jwt strategy', () => {
     expect(res.status).toBe(401);
   });
 
-  test('uses custom mapPayload when provided', async () => {
+  test('a claim named id never overrides the subject', async () => {
+    const token = signToken({ sub: 'user_1', id: 'other', role: 'admin' });
+    const res = await request(app.callback())
+      .get('/')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ id: 'user_1', role: 'admin' });
+  });
+
+  test('uses custom mapPayload when provided, keeping id as the subject', async () => {
     const appCustomMap = makeApp({
       strategies: ['jwt'],
       jwt: {
         ...jwt,
         mapPayload: (p) => {
-          return { id: `mapped_${p.sub}` };
+          return { id: `mapped_${p.sub}`, tenant: 'acme' };
         },
       },
     });
@@ -98,7 +107,7 @@ describe('jwt strategy', () => {
     const res = await request(appCustomMap.callback())
       .get('/')
       .set('Authorization', `Bearer ${token}`);
-    expect(res.body.user.id).toBe('mapped_user_1');
+    expect(res.body.user).toEqual({ id: 'user_1', tenant: 'acme' });
   });
 
   test('passes ctx to mapPayload', async () => {
@@ -542,6 +551,24 @@ describe('oauth strategy', () => {
       .set('Authorization', 'Bearer tok');
     expect(res.body.user).toMatchObject({ id: 'u1', org: 'acme' });
   });
+
+  test('a mapPayload id never overrides the subject', async () => {
+    const app = makeApp({
+      strategies: ['oauth'],
+      oauth: {
+        verify: () => {
+          return { sub: 'u1' };
+        },
+        mapPayload: () => {
+          return { id: 'other' };
+        },
+      },
+    });
+    const res = await request(app.callback())
+      .get('/')
+      .set('Authorization', 'Bearer tok');
+    expect(res.body.user).toEqual({ id: 'u1' });
+  });
 });
 
 describe('oauth strategy — default id mapping', () => {
@@ -559,6 +586,21 @@ describe('oauth strategy — default id mapping', () => {
       .set('Authorization', 'Bearer tok');
     expect(res.status).toBe(200);
     expect(res.body.user).toMatchObject({ id: '', scope: 'read' });
+  });
+
+  test('a claim named id never overrides the subject', async () => {
+    const app = makeApp({
+      strategies: ['oauth'],
+      oauth: {
+        verify: () => {
+          return { sub: 'u1', id: 'other', scope: 'read' };
+        },
+      },
+    });
+    const res = await request(app.callback())
+      .get('/')
+      .set('Authorization', 'Bearer tok');
+    expect(res.body.user).toMatchObject({ id: 'u1', scope: 'read' });
   });
 });
 

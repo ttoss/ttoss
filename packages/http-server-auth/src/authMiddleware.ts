@@ -14,6 +14,24 @@ import type {
   SystemOptions,
 } from './types';
 
+/**
+ * The one place a verified payload becomes a user: `id` is always the token's
+ * `sub`, so neither a claim nor `mapPayload` can authenticate as someone else.
+ */
+const toUser = (args: {
+  payload: Record<string, unknown>;
+  mapPayload?: (
+    payload: Record<string, unknown>,
+    ctx: Context
+  ) => AuthenticatedUser | null;
+  ctx: Context;
+}): AuthenticatedUser | null => {
+  const { payload, mapPayload, ctx } = args;
+  const fields = mapPayload ? mapPayload(payload, ctx) : payload;
+  if (!fields) return null;
+  return { ...fields, id: String(payload.sub ?? '') };
+};
+
 const tryJwt = (
   token: string,
   opts: JwtOptions,
@@ -28,12 +46,7 @@ const tryJwt = (
     clockToleranceSeconds: opts.clockToleranceSeconds,
   });
   if (!payload) return null;
-  if (opts.mapPayload)
-    return opts.mapPayload(payload as Record<string, unknown>, ctx);
-  return {
-    id: String(payload.sub ?? ''),
-    ...(payload.email !== undefined && { email: String(payload.email) }),
-  } as AuthenticatedUser;
+  return toUser({ payload, mapPayload: opts.mapPayload, ctx });
 };
 
 const tryApiToken = async (
@@ -109,8 +122,7 @@ const tryOauth = async (
   ) {
     return FORBIDDEN;
   }
-  if (opts.mapPayload) return opts.mapPayload(payload, ctx);
-  return { id: String(payload.sub ?? ''), ...payload } as AuthenticatedUser;
+  return toUser({ payload, mapPayload: opts.mapPayload, ctx });
 };
 
 const resolveStrategy = async (

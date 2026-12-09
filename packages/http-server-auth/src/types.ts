@@ -17,8 +17,9 @@ export type AuthStrategy = 'jwt' | 'apiToken' | 'system' | 'oauth';
 export type JwtOptions = {
   secret: string;
   /**
-   * Override how the JWT payload maps to an AuthenticatedUser.
-   * Defaults to `{ id: payload.sub, email: payload.email }`.
+   * Maps the verified payload to the user's fields; `null` rejects the token.
+   * Defaults to the payload. `id` is always set to the token's `sub`, whatever
+   * this returns.
    *
    * Receives the Koa `ctx` as a second argument so the mapping can do
    * request-scoped work (e.g. reading from `ctx.db`).
@@ -64,9 +65,9 @@ export type OAuthOptions = {
     ctx: Context
   ) => Promise<Record<string, unknown> | null> | Record<string, unknown> | null;
   /**
-   * Maps the verified payload to an AuthenticatedUser. Defaults to the payload
-   * itself with `id` taken from `sub`, so claims like `scope` remain available
-   * on `ctx.state.user`.
+   * Maps the verified payload to the user's fields; `null` rejects the token.
+   * Defaults to the payload, so claims like `scope` remain available on
+   * `ctx.state.user`. `id` is always set to `sub`, whatever this returns.
    */
   mapPayload?: (
     payload: Record<string, unknown>,
