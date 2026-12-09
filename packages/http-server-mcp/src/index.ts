@@ -144,8 +144,7 @@ export interface McpAuthOptions {
    *
    * Applies uniformly regardless of whether verification is done via
    * `cognitoUserPool`, a custom `verifyToken`, or `@ttoss/auth-core/oidc`'s
-   * `createOidcVerifier` (which intentionally leaves audience validation to
-   * the caller for this reason).
+   * `createOidcVerifier` (whose own `audience` option is optional).
    *
    * @example 'https://mcp.example.com'
    */

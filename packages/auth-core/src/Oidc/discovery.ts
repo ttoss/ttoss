@@ -11,6 +11,28 @@ export interface OidcDiscoveryDocument {
 }
 
 /**
+ * A fetch-compatible function: the global `fetch`, or one that guards the
+ * destination (e.g. `egressFetch` from `@ttoss/egress`) when the issuer is
+ * configured by a tenant.
+ */
+export type OidcFetch = (
+  url: string,
+  init?: {
+    method?: string;
+    headers?: Record<string, string>;
+    redirect?: 'manual';
+    signal?: AbortSignal;
+  }
+) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+
+/** Arguments of {@link discoverOidcConfiguration} in its object form. */
+export interface DiscoverOidcConfigurationArgs {
+  issuer: string;
+  /** Requests the discovery document; defaults to the global `fetch`. */
+  fetch?: OidcFetch;
+}
+
+/**
  * Fetches and parses an OpenID Connect discovery document from
  * `<issuer>/.well-known/openid-configuration` (per the OIDC Discovery 1.0
  * spec, which Entra ID, Okta, and every standards-compliant OIDC provider
@@ -20,12 +42,14 @@ export interface OidcDiscoveryDocument {
  * document is missing `jwks_uri` — there is no way to verify tokens without it.
  */
 export const discoverOidcConfiguration = async (
-  issuer: string
+  args: string | DiscoverOidcConfigurationArgs
 ): Promise<OidcDiscoveryDocument> => {
+  const { issuer, fetch: fetchImpl = fetch } =
+    typeof args === 'string' ? { issuer: args } : args;
   const base = issuer.replace(/\/$/, '');
   const discoveryUrl = `${base}/.well-known/openid-configuration`;
 
-  const response = await fetch(discoveryUrl);
+  const response = await fetchImpl(discoveryUrl);
   if (!response.ok) {
     throw new Error(
       `OIDC discovery failed for issuer "${issuer}": GET ${discoveryUrl} returned HTTP ${response.status}`
