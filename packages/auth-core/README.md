@@ -506,7 +506,7 @@ Implement the optional `ClientStore.verifyClientSecret` to use them, and the raw
 
 `createRefreshRotation` implements opaque, server-stored refresh tokens with OAuth 2.1 rotation against any `RefreshTokenStore`: single use, expiry, scope narrowing, and reuse detection (replaying a rotated token revokes the owner's whole token set). Only token hashes are persisted. Wire `issue` into `issueTokens` and pass the ready `onRefreshToken` straight through.
 
-Single use holds under concurrency because it rests on `RefreshTokenStore.consume({ tokenHash, at })`, which must atomically mark a live token consumed and return `true` only to the call that did it — in SQL, `UPDATE … SET consumed_at = $at WHERE token_hash = $1 AND consumed_at IS NULL` and report whether a row changed. Of two concurrent refreshes with one token, exactly one succeeds; the other is treated as reuse and revokes the owner's chain. The one-time token flows (magic links, password reset, email verification, codes) follow the same rule: `OneTimeTokenStore.delete` returns `true` only to the call that removed the row, and only that call signs in.
+Single use holds under concurrency because it rests on `RefreshTokenStore.consume({ tokenHash, at })`, which must atomically mark a live token consumed and return `true` only to the call that did it — in SQL, `UPDATE … SET consumed_at = $at WHERE token_hash = $1 AND consumed_at IS NULL` and report whether a row changed. Of two concurrent refreshes with one token, exactly one succeeds; the other is treated as reuse and revokes the owner's chain (or, with the options below, the token's family, unless inside the reuse grace window). The one-time token flows (magic links, password reset, email verification, codes) follow the same rule: `OneTimeTokenStore.delete` returns `true` only to the call that removed the row, and only that call signs in.
 
 ```ts
 import { createRefreshRotation } from '@ttoss/auth-core';
@@ -515,16 +515,31 @@ const refresh = createRefreshRotation({ store: refreshTokenStore });
 
 createOAuthHandlers({
   // …,
-  issueTokens: async ({ subject, scopes, client }) => ({
+  issueTokens: async ({ subject, scopes, client, familyId }) => ({
     accessToken: signJwt({
       payload: { sub: subject },
       secret,
       expiresInSeconds: 3600,
     }),
-    refreshToken: await refresh.issue({ client, subject, scopes }),
+    refreshToken: await refresh.issue({ client, subject, scopes, familyId }),
     expiresIn: 3600,
   }),
   onRefreshToken: refresh.onRefreshToken,
+});
+```
+
+Every token belongs to a **family**, one login session: `issue` without a `familyId` starts one, and `onRefreshToken` returns the presented token's `familyId` (handed to `issueTokens` on a refresh grant) so the successor stays in it.
+
+| Option              | Default   | Effect                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `revokeOnReuse`     | `'owner'` | What a reuse revokes: every token of the `(clientId, subject)` owner, or `'family'`, only the presented token's session, leaving the owner's other sessions signed in. `'family'` needs `RefreshTokenStore.deleteByFamily` and is refused at construction without it; a stored token without a `familyId` falls back to the owner.                                                                |
+| `reuseGraceSeconds` | `0` (off) | A token presented again within this many seconds of its first exchange is approved, not treated as reuse, and so is a lost `consume` race inside the window. Two browser tabs restoring one session from a shared cookie present the same token at once; without a window the second tab revokes the session. A token stolen and replayed inside the window is not caught, so keep it to seconds. |
+
+```ts
+const sessions = createRefreshRotation({
+  store: refreshTokenStore, // implements deleteByFamily
+  revokeOnReuse: 'family',
+  reuseGraceSeconds: 10,
 });
 ```
 
