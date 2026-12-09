@@ -4,23 +4,10 @@ import {
   parseEgressAllowlist,
 } from 'src/index';
 
-import { answerDns, closeServer, startServer } from './helpers';
+import { answerDns, closeServer, refusal, startServer } from './helpers';
 
 const none = parseEgressAllowlist(undefined);
 const loopback = parseEgressAllowlist('127.0.0.1');
-
-const refusal = async (call: Promise<unknown>): Promise<EgressBlockedError> => {
-  const error: unknown = await call.then(
-    () => {
-      throw new Error('expected a refusal');
-    },
-    (error_: unknown) => {
-      return error_;
-    }
-  );
-  if (!(error instanceof EgressBlockedError)) throw error;
-  return error;
-};
 
 afterEach(() => {
   jest.restoreAllMocks();
