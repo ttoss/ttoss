@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 
-import { hashApiToken, verifyJwt } from '@ttoss/auth-core';
+import { hashApiToken, type JwtPayload, verifyJwt } from '@ttoss/auth-core';
 import type { Context, Next } from '@ttoss/http-server';
 
 import { isOriginAllowed } from './origin';
@@ -14,26 +14,55 @@ import type {
   SystemOptions,
 } from './types';
 
-const tryJwt = (
+/**
+ * The one place a verified payload becomes a user: `id` is always the token's
+ * `sub`, so neither a claim nor `mapPayload` can authenticate as someone else.
+ */
+const toUser = (args: {
+  payload: Record<string, unknown>;
+  mapPayload?: (
+    payload: Record<string, unknown>,
+    ctx: Context
+  ) => AuthenticatedUser | null;
+  ctx: Context;
+}): AuthenticatedUser | null => {
+  const { payload, mapPayload, ctx } = args;
+  const fields = mapPayload ? mapPayload(payload, ctx) : payload;
+  if (!fields) return null;
+  return { ...fields, id: String(payload.sub ?? '') };
+};
+
+const verifyJwtToken = async (
   token: string,
-  opts: JwtOptions,
-  ctx: Context
-): AuthenticatedUser | null => {
-  const payload = verifyJwt({
+  opts: JwtOptions
+): Promise<JwtPayload | null> => {
+  const claims = {
     token,
-    secret: opts.secret,
     audience: opts.audience,
     issuer: opts.issuer,
     typ: opts.typ,
     clockToleranceSeconds: opts.clockToleranceSeconds,
-  });
+  };
+  if (opts.jwks === undefined) {
+    return verifyJwt({ ...claims, secret: opts.secret });
+  }
+  try {
+    const jwks =
+      typeof opts.jwks === 'function' ? await opts.jwks() : opts.jwks;
+    return verifyJwt({ ...claims, jwks });
+  } catch {
+    return null;
+  }
+};
+
+const tryJwt = async (
+  token: string,
+  opts: JwtOptions,
+  ctx: Context
+): Promise<AuthenticatedUser | null> => {
+  const payload = await verifyJwtToken(token, opts);
   if (!payload) return null;
-  if (opts.mapPayload)
-    return opts.mapPayload(payload as Record<string, unknown>, ctx);
-  return {
-    id: String(payload.sub ?? ''),
-    ...(payload.email !== undefined && { email: String(payload.email) }),
-  } as AuthenticatedUser;
+  return toUser({ payload, mapPayload: opts.mapPayload, ctx });
 };
 
 const tryApiToken = async (
@@ -109,8 +138,7 @@ const tryOauth = async (
   ) {
     return FORBIDDEN;
   }
-  if (opts.mapPayload) return opts.mapPayload(payload, ctx);
-  return { id: String(payload.sub ?? ''), ...payload } as AuthenticatedUser;
+  return toUser({ payload, mapPayload: opts.mapPayload, ctx });
 };
 
 const resolveStrategy = async (

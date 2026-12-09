@@ -1,4 +1,4 @@
-import type { JwtClaimOptions } from '@ttoss/auth-core';
+import type { JsonWebKeySet, JwtClaimOptions } from '@ttoss/auth-core';
 import type { Context } from '@ttoss/http-server';
 
 export type AuthenticatedUser = {
@@ -10,15 +10,39 @@ export type AuthenticatedUser = {
 export type AuthStrategy = 'jwt' | 'apiToken' | 'system' | 'oauth';
 
 /**
- * The HS256 `secret` plus the claims `verifyJwt` checks: `audience` and
- * `issuer` are required (`null` opts out explicitly), `typ` and
+ * The public keys an asymmetric token is verified against: a JWKS document, or
+ * a function returning one (sync or async), called per request so a rotated
+ * key set (`SigningKeySet.jwks`) or a cached remote `jwks_uri` stays current.
+ */
+export type JwtKeySet =
+  JsonWebKeySet | (() => JsonWebKeySet | Promise<JsonWebKeySet>);
+
+/** What the `jwt` strategy verifies a token against. */
+export type JwtKeyOptions =
+  | {
+      /** HS256 shared secret. */
+      secret: string;
+      jwks?: never;
+    }
+  | {
+      /**
+       * Public keys for `EdDSA` / `ES256` tokens; the header `kid` picks the
+       * key and the key fixes the algorithm. HS256 tokens are refused.
+       */
+      jwks: JwtKeySet;
+      secret?: never;
+    };
+
+/**
+ * The key (`secret` or `jwks`) plus the claims `verifyJwt` checks: `audience`
+ * and `issuer` are required (`null` opts out explicitly), `typ` and
  * `clockToleranceSeconds` are optional.
  */
 export type JwtOptions = {
-  secret: string;
   /**
-   * Override how the JWT payload maps to an AuthenticatedUser.
-   * Defaults to `{ id: payload.sub, email: payload.email }`.
+   * Maps the verified payload to the user's fields; `null` rejects the token.
+   * Defaults to the payload. `id` is always set to the token's `sub`, whatever
+   * this returns.
    *
    * Receives the Koa `ctx` as a second argument so the mapping can do
    * request-scoped work (e.g. reading from `ctx.db`).
@@ -27,7 +51,8 @@ export type JwtOptions = {
     payload: Record<string, unknown>,
     ctx: Context
   ) => AuthenticatedUser | null;
-} & JwtClaimOptions;
+} & JwtClaimOptions &
+  JwtKeyOptions;
 
 export type ApiTokenOptions = {
   /**
@@ -64,9 +89,9 @@ export type OAuthOptions = {
     ctx: Context
   ) => Promise<Record<string, unknown> | null> | Record<string, unknown> | null;
   /**
-   * Maps the verified payload to an AuthenticatedUser. Defaults to the payload
-   * itself with `id` taken from `sub`, so claims like `scope` remain available
-   * on `ctx.state.user`.
+   * Maps the verified payload to the user's fields; `null` rejects the token.
+   * Defaults to the payload, so claims like `scope` remain available on
+   * `ctx.state.user`. `id` is always set to `sub`, whatever this returns.
    */
   mapPayload?: (
     payload: Record<string, unknown>,
