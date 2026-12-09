@@ -85,6 +85,9 @@ test('keeps a live refresh token consumedAt nullable', () => {
   expect(
     oauthModels.OAuthRefreshToken.getAttributes().consumedAt?.allowNull
   ).toBe(true);
+  expect(oauthModels.OAuthRefreshToken.getAttributes().familyId?.field).toBe(
+    'family_id'
+  );
   expect(
     oauthModels.OAuthRefreshToken.getAttributes().expiresAt?.allowNull
   ).toBe(false);
