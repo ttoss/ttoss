@@ -309,6 +309,34 @@ const signature = signWebhookPayload({ payload: body, secret });
 const isValid = verifyWebhookSignature({ payload: body, secret, signature });
 ```
 
+An empty secret is refused: signing throws a `TypeError` and verifying answers
+`false`.
+
+### Timestamped signatures
+
+`t=<unix seconds>,v1=<hex>`, an HMAC-SHA256 of `<t>.<payload>`. The timestamp
+is signed with the body, so the receiver refuses a replay by its age. Sign each
+delivery attempt afresh, and verify over the raw body as received.
+
+```ts
+import {
+  signTimestampedWebhookPayload,
+  verifyTimestampedWebhookSignature,
+} from '@ttoss/auth-core';
+
+// Sender:
+const signature = signTimestampedWebhookPayload({ payload: body, secret });
+
+// Receiver: `null` unless the digest matches and `t` is within 300 seconds.
+const verified = verifyTimestampedWebhookSignature({
+  payload: rawBody,
+  secret,
+  signature,
+  toleranceSeconds: 300, // default; `Infinity` skips the age check
+});
+// verified?.digest names the delivery, e.g. as an idempotency key
+```
+
 ## Encoding helpers
 
 ```ts
