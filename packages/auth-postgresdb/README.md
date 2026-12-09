@@ -67,7 +67,7 @@ Every credential — authorization codes (`code_hash`), refresh tokens (`token_h
 
 ## Four traps these adapters absorb
 
-**Authorization codes are hashed at rest.** `AuthCodeStore.get` is handed the plaintext code, but a code travels through a browser redirect and a client's URL bar. The engine never compares the returned `code` against anything — it reads only `clientId`, `redirectUri`, `codeChallenge`, `scopes`, `subject`, and `expiresAt` — so the adapter hashes to find the row and echoes the presented value back.
+**Authorization codes are hashed at rest.** `AuthCodeStore.consume` is handed the plaintext code, but a code travels through a browser redirect and a client's URL bar. The engine never compares the returned `code` against anything — it reads only `clientId`, `redirectUri`, `codeChallenge`, `scopes`, `subject`, and `expiresAt` — so the adapter hashes to find the row and echoes the presented value back.
 
 **Client secrets are hashed at rest too, which takes a different mechanism.** A secret _is_ compared, so the adapter cannot simply hash the row away and echo the presented value back. Instead `clientStore` implements `ClientStore.verifyClientSecret`: the engine hands over the presented secret and the store compares it against the stored hash in constant time, so the raw value never has to be recoverable. Consequently `get` omits `client_secret` from the document it returns — nothing in the engine needs it, since the registration response echoes the secret from the document it just generated rather than from a read.
 
@@ -75,7 +75,7 @@ Implementing `verifyClientSecret` is what makes hashing possible at all. A store
 
 **A live refresh token reports no `consumedAt` at all.** `createRefreshRotation` treats `stored.consumedAt !== undefined` as reuse. A nullable timestamp column reads back as `null`, which is `!== undefined`, so a naive adapter makes every live token look consumed: the first refresh is treated as a replay and revokes the owner's entire token set — "refresh works once, then the client must re-authorize forever". The adapter omits the key instead of setting it to `null`.
 
-**Refresh-token single use is one conditional `UPDATE`.** `consume` runs `UPDATE oauth_refresh_tokens SET consumed_at = $at WHERE token_hash = $1 AND consumed_at IS NULL` and returns whether a row changed, so of two concurrent refreshes with the same token only one wins; rotation treats the other as reuse and revokes the owner's chain.
+**Single use is one statement.** The auth code store's `consume` runs `DELETE FROM oauth_auth_codes WHERE code_hash = $1 RETURNING *`, so of concurrent token requests with one code only the one whose `DELETE` removed the row gets tokens. The refresh token store's `consume` runs `UPDATE oauth_refresh_tokens SET consumed_at = $at WHERE token_hash = $1 AND consumed_at IS NULL` and returns whether a row changed, so of two concurrent refreshes with the same token only one wins; rotation treats the other as reuse and revokes the owner's chain.
 
 ## Consent
 

@@ -1,12 +1,11 @@
 import { createHash } from 'node:crypto';
 
 import {
-  type AuthCodeStore,
   type ClientStore,
+  createMemoryAuthCodeStore,
   createOAuthHandlers,
   type OAuthClient,
   type OAuthServerOptions,
-  type StoredAuthorizationCode,
 } from '../../../src/index';
 
 const base64Url = (buffer: Buffer): string => {
@@ -38,21 +37,6 @@ const createClientStore = (initial: OAuthClient[] = []): ClientStore => {
   };
 };
 
-const createAuthCodeStore = (): AuthCodeStore => {
-  const codes = new Map<string, StoredAuthorizationCode>();
-  return {
-    save: (code) => {
-      codes.set(code.code, code);
-    },
-    get: (code) => {
-      return codes.get(code);
-    },
-    delete: (code) => {
-      codes.delete(code);
-    },
-  };
-};
-
 const confidentialClient: OAuthClient = {
   client_id: 'client-abc',
   client_secret: 'secret-xyz',
@@ -69,7 +53,7 @@ const build = (options: Partial<OAuthServerOptions> = {}) => {
   return createOAuthHandlers({
     issuer: 'https://api.example.com',
     clientStore: createClientStore([confidentialClient, publicClient]),
-    authCodeStore: createAuthCodeStore(),
+    authCodeStore: createMemoryAuthCodeStore(),
     issueTokens: () => {
       return {
         accessToken: 'access-token-value',

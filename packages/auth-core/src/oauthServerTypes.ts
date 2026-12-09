@@ -145,15 +145,19 @@ export interface StoredAuthorizationCode {
 export interface AuthCodeStore {
   /** Persist an authorization code. */
   save: (code: StoredAuthorizationCode) => Promise<void> | void;
-  /** Look up an authorization code by its value. */
-  get: (
+  /**
+   * Atomically remove an authorization code and return it, or `undefined` if
+   * it is unknown or already redeemed. Of any concurrent calls with one code,
+   * only one gets it — in Postgres, one `DELETE … WHERE code_hash = $1
+   * RETURNING *` — so two token requests cannot both redeem it (RFC 6749
+   * §4.1.2).
+   */
+  consume: (
     code: string
   ) =>
     | Promise<StoredAuthorizationCode | undefined>
     | StoredAuthorizationCode
     | undefined;
-  /** Remove an authorization code (called on exchange to enforce single use). */
-  delete: (code: string) => Promise<void> | void;
 }
 
 /**

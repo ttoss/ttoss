@@ -18,10 +18,9 @@ const server = createOAuthHandlers({
   clientStore,
   authCodeStore: {
     save: () => {},
-    get: () => {
+    consume: () => {
       return undefined;
     },
-    delete: () => {},
   },
   issueTokens: () => {
     return { accessToken: 'access-token-value' };

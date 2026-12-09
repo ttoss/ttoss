@@ -32,8 +32,30 @@ export const createAuthCodeStore = ({
       });
     },
 
-    get: async (code) => {
-      const row = await model.findByPk(hashAuthorizationCode({ code }));
+    /**
+     * One `DELETE … RETURNING`: Postgres hands the row to the one statement
+     * that removed it, so of concurrent exchanges with one code only one gets
+     * it. `destroy` reports only a count, hence the raw query.
+     */
+    consume: async (code) => {
+      const { sequelize } = model;
+      const field = model.getAttributes().codeHash.field;
+      if (!sequelize || !field) {
+        throw new Error(
+          'OAuthAuthCode is not registered on a Sequelize instance'
+        );
+      }
+      const queryInterface = sequelize.getQueryInterface();
+      const table = queryInterface.quoteIdentifier(model.tableName);
+      const column = queryInterface.quoteIdentifier(field);
+      const [row] = await sequelize.query(
+        `DELETE FROM ${table} WHERE ${column} = :codeHash RETURNING *`,
+        {
+          model,
+          mapToModel: true,
+          replacements: { codeHash: hashAuthorizationCode({ code }) },
+        }
+      );
 
       if (!row) {
         return undefined;
@@ -48,12 +70,6 @@ export const createAuthCodeStore = ({
         subject: row.subject,
         expiresAt: row.expiresAt.getTime(),
       };
-    },
-
-    delete: async (code) => {
-      await model.destroy({
-        where: { codeHash: hashAuthorizationCode({ code }) },
-      });
     },
   };
 };

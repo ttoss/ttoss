@@ -1,14 +1,13 @@
 import { createHash } from 'node:crypto';
 
 import {
-  type AuthCodeStore,
   type ClientStore,
+  createMemoryAuthCodeStore,
   createOAuthHandlers,
   getWwwAuthenticateHeader,
   hashClientSecret,
   type OAuthClient,
   type OAuthServerOptions,
-  type StoredAuthorizationCode,
   verifyClientSecret,
 } from '../../../src/index';
 
@@ -41,21 +40,6 @@ const createClientStore = (initial: OAuthClient[] = []): ClientStore => {
   };
 };
 
-const createAuthCodeStore = (): AuthCodeStore => {
-  const codes = new Map<string, StoredAuthorizationCode>();
-  return {
-    save: (code) => {
-      codes.set(code.code, code);
-    },
-    get: (code) => {
-      return codes.get(code);
-    },
-    delete: (code) => {
-      codes.delete(code);
-    },
-  };
-};
-
 const confidentialClient: OAuthClient = {
   client_id: 'client-abc',
   client_secret: 'secret-xyz',
@@ -72,7 +56,7 @@ const build = (options: Partial<OAuthServerOptions> = {}) => {
   return createOAuthHandlers({
     issuer: 'https://api.example.com',
     clientStore: createClientStore([confidentialClient, publicClient]),
-    authCodeStore: createAuthCodeStore(),
+    authCodeStore: createMemoryAuthCodeStore(),
     issueTokens: () => {
       return {
         accessToken: 'access-token-value',
@@ -633,6 +617,33 @@ describe('createOAuthHandlers — token (authorization_code)', () => {
     const second = await token(server, body);
     expect(second.status).toBe(400);
     expect((second.body as { error: string }).error).toBe('invalid_grant');
+  });
+
+  test('redeems a code once under concurrent token requests', async () => {
+    const server = setup();
+    const code = await obtainCode(server);
+    const body = {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: 'https://app.example.com/callback',
+      client_id: 'client-abc',
+      client_secret: 'secret-xyz',
+      code_verifier: CODE_VERIFIER,
+    };
+
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, () => {
+        return token(server, body);
+      })
+    );
+
+    expect(
+      responses
+        .map((response) => {
+          return response.status;
+        })
+        .sort()
+    ).toEqual([200, ...Array(9).fill(400)]);
   });
 
   test('400 invalid_grant for an expired code', async () => {

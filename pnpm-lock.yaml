@@ -500,6 +500,9 @@ importers:
 
   packages/auth-postgresdb:
     devDependencies:
+      '@testcontainers/postgresql':
+        specifier: ^12.2.1
+        version: 12.2.1
       '@ttoss/auth-core':
         specifier: workspace:^
         version: link:../auth-core

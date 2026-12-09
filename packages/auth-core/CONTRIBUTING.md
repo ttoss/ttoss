@@ -127,18 +127,19 @@ Re-litigation answers:
 ### ADR-005: Single use is the store's atomic answer, not a read followed by a write
 
 Status: accepted (2026-11-13)
-Tags: refresh-token, one-time-token, concurrency, single-use
+Tags: refresh-token, one-time-token, authorization-code, concurrency, single-use
 
-Decision: `RefreshTokenStore.consume` and `OneTimeTokenStore.delete` return whether this call consumed the record, and the engine grants a refresh or a sign-in only on `true`; a refresh that loses the consume is treated as reuse and revokes the owner's chain.
+Decision: `RefreshTokenStore.consume` and `OneTimeTokenStore.delete` return whether this call consumed the record, and the engine grants a refresh or a sign-in only on `true`; a refresh that loses the consume is treated as reuse and revokes the owner's chain. `AuthCodeStore.consume` removes an authorization code and returns it, or `undefined` once it is gone, and is the token endpoint's only read of a code, so `AuthCodeStore` is `{ save, consume }`.
 Rejected: keeping `get` → check `consumedAt` → `save` (or `find` → `delete`) — two concurrent requests both read a live record before either writes, so both succeed and reuse detection never fires; asking stores to wrap the engine's calls in a transaction — the engine is backend-agnostic and has no transaction handle, and a read-committed transaction still lets both reads through; a separate `OneTimeTokenStore.consume` beside `delete` — every engine `delete` call on a redeemed token is already the consumption, so a second method would only add a way to call the non-atomic one.
-Cost: breaking contract change — every hand-written `RefreshTokenStore` must add `consume`, and every `OneTimeTokenStore.delete` must report its affected row count instead of returning nothing.
-Anchors: `src/oauthServerTypes.ts` (`RefreshTokenStore.consume`), `src/refreshTokenRotation.ts` (`onRefreshToken`), `src/emailAuthTypes.ts` (`OneTimeTokenStore.delete`), `src/emailAuthRuntime.ts` (`createRedeemLinkToken`), `src/emailAuthCode.ts` (`verifyEmailCode`).
+Cost: breaking contract change — every hand-written `RefreshTokenStore` must add `consume`, every `OneTimeTokenStore.delete` must report its affected row count instead of returning nothing, and every `AuthCodeStore` replaces `get` and `delete` with `consume`.
+Anchors: `src/oauthServerTypes.ts` (`RefreshTokenStore.consume`), `src/refreshTokenRotation.ts` (`onRefreshToken`), `src/emailAuthTypes.ts` (`OneTimeTokenStore.delete`), `src/emailAuthRuntime.ts` (`createRedeemLinkToken`), `src/emailAuthCode.ts` (`verifyEmailCode`), `src/oauthServer.ts` (`handleAuthorizationCodeGrant`).
 
 Re-litigation answers:
 
 - "The engine still reads `consumedAt` first — is that check redundant?" → it short-circuits a plain sequential replay without a write; only `consume` is trusted under concurrency.
 - "Why revoke the chain when the loser was maybe just a client retry?" → the server cannot tell a retry from a stolen token racing the owner, and OAuth 2.1 reuse detection errs toward re-authentication.
 - "Why not return the record from `delete`, like `PendingAuthorizationStore.consume`?" → the engine already holds the record from `find`; it only needs to know whether it won.
+- "Why does `AuthCodeStore.consume` return the record?" → the token endpoint holds no earlier read of the code, so the record comes from the one atomic call; a separate `get` would only add a way to read a code without redeeming it.
 
 ### ADR-006: Asymmetric access tokens are signed with `node:crypto`, EdDSA by default, and a rotation window rather than manual JWKS edits
 

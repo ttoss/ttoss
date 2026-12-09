@@ -45,8 +45,8 @@ export const createMemoryClientStore = (
 
 /**
  * In-memory reference {@link AuthCodeStore}. Backed by a `Map` keyed by the
- * authorization code; codes are removed on exchange (single use). For tests and
- * local development only.
+ * authorization code; `consume` removes a code as it returns it (single use).
+ * For tests and local development only.
  */
 export const createMemoryAuthCodeStore = (): AuthCodeStore => {
   const codes = new Map<string, StoredAuthorizationCode>();
@@ -54,11 +54,10 @@ export const createMemoryAuthCodeStore = (): AuthCodeStore => {
     save: (code) => {
       codes.set(code.code, code);
     },
-    get: (code) => {
-      return codes.get(code);
-    },
-    delete: (code) => {
+    consume: (code) => {
+      const stored = codes.get(code);
       codes.delete(code);
+      return stored;
     },
   };
 };
