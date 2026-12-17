@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.3.1](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fiam-postgresdb%400.3.0...%40ttoss%2Fiam-postgresdb%400.3.1) (2026-12-17)
+
+**Note:** Version bump only for package @ttoss/iam-postgresdb
+
 # 0.3.0 (2026-12-17)
 
 ### Features
