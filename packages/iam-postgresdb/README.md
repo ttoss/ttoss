@@ -54,13 +54,19 @@ await Memory.findAll({
 
 ## Columns
 
-| Key          | Holds                        | Needed for                    |
-| ------------ | ---------------------------- | ----------------------------- |
-| `id`         | The row's public id          | Always                        |
-| `parentId`   | The parent's public id       | Listing across parents        |
-| `path`       | The stored path (`/a/b.txt`) | A type with a path alias      |
-| `tags`       | The row's JSONB tag bag      | A tagged type                 |
-| `parentTags` | The parent's JSONB tag bag   | Listing across tagged parents |
+| Key                | Holds                          | Needed for                           |
+| ------------------ | ------------------------------ | ------------------------------------ |
+| `id`               | The row's public id            | Always                               |
+| `parentId`         | The parent's public id         | Listing across parents               |
+| `path`             | The stored path (`/a/b.txt`)   | A type with a path alias             |
+| `tags`             | The row's JSONB tag bag        | A tagged type                        |
+| `parentTags`       | The parent's JSONB tag bag     | Listing across tagged parents        |
+| `systemTags`       | The row's JSONB system tags    | A system-tagged type                 |
+| `parentSystemTags` | The parent's JSONB system tags | Listing across system-tagged parents |
+
+`systemTags` defaults to the `system_tags` column of the row's table, and
+`parentSystemTags` to `system_tags` beside `parentTags`: an
+`iam:SystemTag/<tag>` condition reads them and never `tags`.
 
 A column is `{ column, alias? }`. `alias` is its table's alias in the query: an
 association's, or the root model's name. Name the root model when the query
@@ -70,11 +76,11 @@ A filter that reads a column the map lacks throws.
 
 ## API
 
-| Export                                                         | Returns                                    |
-| -------------------------------------------------------------- | ------------------------------------------ |
-| `compilePolicyWhere({ iam, policies, action, list, columns })` | `{ where, hasAccess }`                     |
-| `toSequelizeWhere({ filter, columns })`                        | The `where` of a `RowFilter`               |
-| `hasPolicyConstraints(where)`                                  | Whether the clause restricts anything      |
-| `referencesAssociation(where)`                                 | Whether it names an `$alias.field$` column |
-| `globToLike(glob)`                                             | The glob as an escaped `LIKE` pattern      |
-| `columnRef(spec)`                                              | The attribute or `$alias.field$` reference |
+| Export                                                                   | Returns                                    |
+| ------------------------------------------------------------------------ | ------------------------------------------ |
+| `compilePolicyWhere({ iam, policies, action, list, columns, context? })` | `{ where, hasAccess }`                     |
+| `toSequelizeWhere({ filter, columns })`                                  | The `where` of a `RowFilter`               |
+| `hasPolicyConstraints(where)`                                            | Whether the clause restricts anything      |
+| `referencesAssociation(where)`                                           | Whether it names an `$alias.field$` column |
+| `globToLike(glob)`                                                       | The glob as an escaped `LIKE` pattern      |
+| `columnRef(spec)`                                                        | The attribute or `$alias.field$` reference |

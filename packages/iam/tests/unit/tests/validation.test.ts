@@ -399,3 +399,54 @@ test('createPolicyValidator takes a fixed catalog', () => {
   expect(allow('tasks:GetTask')).toBe(true);
   expect(allow('notes:GetNote')).toBe(false);
 });
+
+describe('system tags and request-context families', () => {
+  const withFamilies = createIam({
+    prefix: 'srn:',
+    requestContextFamilies: ['CallerContext'],
+    modules: [],
+  });
+
+  const conditionErrors = (args: {
+    iam: { validatePolicyDocument: typeof iam.validatePolicyDocument };
+    key: string;
+  }): string[] => {
+    const result = args.iam.validatePolicyDocument({
+      statement: [
+        {
+          effect: 'Deny',
+          action: ['*'],
+          condition: { StringEquals: { [args.key]: 'x' } },
+        },
+      ],
+    });
+    return result.valid ? [] : result.errors;
+  };
+
+  test('accepts a system-tag key in every deployment', () => {
+    expect(conditionErrors({ iam, key: 'iam:SystemTag/team' })).toEqual([]);
+  });
+
+  test('accepts a key of a configured family', () => {
+    expect(
+      conditionErrors({ iam: withFamilies, key: 'iam:CallerContext/product' })
+    ).toEqual([]);
+  });
+
+  test.each([
+    [iam, 'iam:CallerContext/product'],
+    [withFamilies, 'iam:Unknown/product'],
+    [withFamilies, 'iam:CallerContext/'],
+    [withFamilies, 'iam:SystemTag/'],
+  ])('refuses %#: %s', (deployment, key) => {
+    expect(conditionErrors({ iam: deployment, key }).join('\n')).toContain(
+      'is not a condition key'
+    );
+  });
+
+  test('names the system-tag key and the families among the valid keys', () => {
+    expect(
+      conditionErrors({ iam: withFamilies, key: 'iam:Owner' }).join('\n')
+    ).toMatch(/iam:SystemTag\/<tag>.*iam:CallerContext\/<key>/);
+  });
+});

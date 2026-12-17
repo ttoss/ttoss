@@ -20,11 +20,14 @@ export const compilePolicyWhere = (args: {
   action: string;
   list: ListedRows;
   columns: RowColumns;
+  /** The list request's context, such as its request-context keys. */
+  context?: Record<string, string>;
 }): CompiledPolicyWhere => {
   const filter = args.iam.compileRowFilter({
     policies: args.policies,
     action: args.action,
     list: args.list,
+    context: args.context,
   });
   return {
     where: toSequelizeWhere({ filter, columns: args.columns }),

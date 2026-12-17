@@ -29,28 +29,73 @@ export type ListedRows = {
   resourceType: string;
   /**
    * The parent every listed row sits under, for a type nested in one; with no
-   * `id`, rows of every parent of that type. `tags` is that one parent's bag.
+   * `id`, rows of every parent of that type. `tags` and `systemTags` are that
+   * one parent's bags.
    */
-  parent?: { type: string; id?: string; tags?: Record<string, string> | null };
+  parent?: {
+    type: string;
+    id?: string;
+    tags?: Record<string, string> | null;
+    systemTags?: Record<string, string> | null;
+  };
   /** Whether rows carry a path alias under `root`. */
   hasPath?: boolean;
   /** Whether rows carry their own tag bag. */
   rowTagged?: boolean;
   /** Whether the parent type carries a tag bag. */
   parentTagged?: boolean;
+  /** Whether rows carry their own system-tag bag. */
+  rowSystemTagged?: boolean;
+  /** Whether the parent type carries a system-tag bag. */
+  parentSystemTagged?: boolean;
   /** The live links of `root`, as `decideOnChain` reads them for its rows. */
   links?: readonly ResourceLink[];
 };
 
-/** Whose tags one pass reads: a row's own, its parent's, or one shared bag. */
-type TagPass = TagSource | Record<string, string>;
+/** Where one bag is read: a column of the row, or one bag shared by every row. */
+type BagSource = TagSource | Record<string, string>;
+
+/** One tagged node of every listed row's chain: its tags and its system tags. */
+type TagPass = { tags: BagSource; systemTags: BagSource };
+
+/** A bag the type lacks is empty; one parent's is shared; else each row's column. */
+const bagSource = (args: {
+  carried?: boolean;
+  shared?: { bag?: Record<string, string> | null };
+  column: TagSource;
+}): BagSource => {
+  if (!args.carried) return {};
+  return args.shared ? (args.shared.bag ?? {}) : args.column;
+};
 
 const tagPassesOf = (list: ListedRows): TagPass[] => {
-  const rowPass: TagPass = list.rowTagged ? 'row' : {};
-  if (!list.parent || !list.parentTagged) return [rowPass];
-  const parentPass: TagPass =
-    list.parent.id === undefined ? 'parent' : (list.parent.tags ?? {});
-  return list.rowTagged ? [parentPass, 'row'] : [parentPass];
+  const rowPass: TagPass = {
+    tags: bagSource({ carried: list.rowTagged, column: 'row' }),
+    systemTags: bagSource({
+      carried: list.rowSystemTagged,
+      column: 'rowSystem',
+    }),
+  };
+  const { parent } = list;
+  if (!parent || !(list.parentTagged || list.parentSystemTagged)) {
+    return [rowPass];
+  }
+  const one = parent.id !== undefined;
+  const parentPass: TagPass = {
+    tags: bagSource({
+      carried: list.parentTagged,
+      shared: one ? { bag: parent.tags } : undefined,
+      column: 'parent',
+    }),
+    systemTags: bagSource({
+      carried: list.parentSystemTagged,
+      shared: one ? { bag: parent.systemTags } : undefined,
+      column: 'parentSystem',
+    }),
+  };
+  return list.rowTagged || list.rowSystemTagged
+    ? [parentPass, rowPass]
+    : [parentPass];
 };
 
 const fragmentFilter = (fragment: RowFragment): RowFilter => {
@@ -75,6 +120,8 @@ type Context = {
   scope: RowScope;
   links: readonly ResourceLink[];
   action: string;
+  /** What the list request supplies, such as its request-context keys. */
+  requestContext: Record<string, string>;
 };
 
 const linkCarries = (link: ResourceLink, action: string): boolean => {
@@ -123,28 +170,60 @@ const entriesOf = (condition: Condition): Entry[] => {
   });
 };
 
-/** One resource-tag condition as a filter over a pass's tags. */
+type TagFamily = {
+  bag: keyof TagPass;
+  tag: string;
+  keyOf: (tag: string) => string;
+};
+
+/** Which bag of a pass a tag key reads, and how to name a tag of it as a key. */
+const tagFamilyOf = (args: {
+  conditions: Conditions;
+  key: string;
+}): TagFamily | null => {
+  const { conditions, key } = args;
+  if (key.startsWith(conditions.systemTagKeyPrefix)) {
+    return {
+      bag: 'systemTags',
+      tag: key.slice(conditions.systemTagKeyPrefix.length),
+      keyOf: conditions.systemTagKey,
+    };
+  }
+  if (key.startsWith(conditions.resourceTagKeyPrefix)) {
+    return {
+      bag: 'tags',
+      tag: key.slice(conditions.resourceTagKeyPrefix.length),
+      keyOf: conditions.resourceTagKey,
+    };
+  }
+  return null;
+};
+
+/** One resource-tag or system-tag condition as a filter over a pass's bag. */
 const tagFilter = (args: {
   context: Context;
   statement: Statement;
   entry: Entry;
+  family: TagFamily;
   pass: TagPass;
 }): RowFilter => {
   const { conditions } = args.context;
   const { op, key, expected } = args.entry;
+  const { family } = args;
   const single = { [op]: { [key]: expected } };
-  const tag = key.slice(conditions.resourceTagKeyPrefix.length);
+  const { tag } = family;
+  const source = args.pass[family.bag];
   if (
     !isConditionOperator(op) ||
-    typeof args.pass !== 'string' ||
+    typeof source !== 'string' ||
     expected.includes('${')
   ) {
     // A shared bag, a variable nothing bound or an operator nothing knows: no
     // row changes the answer.
-    const bag = typeof args.pass === 'string' ? {} : args.pass;
+    const bag = typeof source === 'string' ? {} : source;
     const context = Object.fromEntries(
       Object.entries(bag).map(([name, value]) => {
-        return [conditions.resourceTagKey(name), value];
+        return [family.keyOf(name), value];
       })
     );
     const holds = conditions.evaluateCondition({
@@ -154,7 +233,6 @@ const tagFilter = (args: {
     });
     return holds ? ALL : NONE;
   }
-  const source = args.pass;
   if (op === 'StringLike') {
     return { kind: 'tagLike', source, key: tag, pattern: expected };
   }
@@ -177,32 +255,44 @@ const conditionFilter = (args: {
   if (!condition) return ALL;
   const { conditions, list } = args.context;
   const entries = entriesOf(condition);
-  // A list supplies no action key, which decides the whole condition.
+  const { requestContext } = args.context;
+  // A list supplies no action key, and an absent request-context key is
+  // unsupplied: either decides the whole condition, as evaluation does.
   if (
     entries.some(({ key }) => {
-      return conditions.isActionConditionKey(key);
+      return (
+        conditions.isActionConditionKey(key) ||
+        (conditions.isRequestContextKey(key) &&
+          !Object.hasOwn(requestContext, key))
+      );
     })
   ) {
     return effect === 'Deny' ? ALL : NONE;
   }
-  const isTag = (entry: Entry): boolean => {
-    return entry.key.startsWith(conditions.resourceTagKeyPrefix);
+  const families = entries.map((entry) => {
+    return tagFamilyOf({ conditions, key: entry.key });
+  });
+  // Decided once per request: the same for every row.
+  const staticContext = {
+    ...requestContext,
+    [conditions.resourceTypeKey]: list.resourceType,
   };
   const staticHold = entries
-    .filter((entry) => {
-      return !isTag(entry);
+    .filter((_entry, i) => {
+      return families[i] === null;
     })
     .every(({ op, key, expected }) => {
       return conditions.evaluateCondition({
         condition: { [op]: { [key]: expected } },
-        context: { [conditions.resourceTypeKey]: list.resourceType },
+        context: staticContext,
         effect,
       });
     });
   if (!staticHold) return NONE;
   return and(
-    entries.filter(isTag).map((entry) => {
-      return tagFilter({ ...args, entry });
+    entries.flatMap((entry, i) => {
+      const family = families[i];
+      return family ? [tagFilter({ ...args, entry, family })] : [];
     })
   );
 };
@@ -257,6 +347,8 @@ export const createRowFilterCompiler = (args: {
     policies: PolicySets;
     action: string;
     list: ListedRows;
+    /** The list request's context, as `decideOnChain` takes it. */
+    context?: Record<string, string>;
   }): RowFilter => {
     const { list } = check;
     if (check.policies.length === 0) return NONE;
@@ -264,6 +356,7 @@ export const createRowFilterCompiler = (args: {
       ...args,
       list,
       action: check.action,
+      requestContext: check.context ?? {},
       links: list.links ?? [],
       scope: {
         root: list.root,

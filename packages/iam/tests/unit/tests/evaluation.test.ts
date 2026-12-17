@@ -462,3 +462,193 @@ describe('decideOnChain', () => {
     );
   });
 });
+
+describe('system tags', () => {
+  const NAME = 'srn:project/prj_a/workflow/wfl_1/task/tsk_1';
+  const onSystemTag = (
+    effect: 'Allow' | 'Deny',
+    op: 'StringEquals' | 'StringNotEquals' | 'StringLike' = 'StringEquals'
+  ): OwnedPolicy[] => {
+    return [
+      ...(effect === 'Deny' ? [{ owner: TOP, document: allow(['*']) }] : []),
+      {
+        owner: TOP,
+        document: {
+          statement: [
+            {
+              effect,
+              action: ['*'],
+              condition: { [op]: { 'iam:SystemTag/product': 'devanity' } },
+            },
+          ],
+        },
+      },
+    ];
+  };
+
+  test('are read from the system-tag bags', () => {
+    const tagged = chain(NAME, {
+      tagBags: [{}],
+      systemTagBags: [{ product: 'devanity' }],
+    });
+    expect(
+      allowed({ policies: onSystemTag('Allow'), chain: tagged, action: 'x:Y' })
+    ).toBe(true);
+    expect(
+      allowed({ policies: onSystemTag('Deny'), chain: tagged, action: 'x:Y' })
+    ).toBe(false);
+  });
+
+  test('a same-named key in the tags never satisfies a system-tag condition', () => {
+    const tagged = chain(NAME, {
+      tagBags: [{ product: 'devanity' }],
+      systemTagBags: [{}],
+    });
+    expect(
+      allowed({ policies: onSystemTag('Allow'), chain: tagged, action: 'x:Y' })
+    ).toBe(false);
+    expect(
+      allowed({ policies: onSystemTag('Deny'), chain: tagged, action: 'x:Y' })
+    ).toBe(true);
+    expect(
+      allowed({
+        policies: onSystemTag('Allow'),
+        chain: chain(NAME, { tagBags: [{ product: 'devanity' }] }),
+        action: 'x:Y',
+      })
+    ).toBe(false);
+  });
+
+  test('a system tag never satisfies a resource-tag condition', () => {
+    const policies: OwnedPolicy[] = [
+      {
+        owner: TOP,
+        document: {
+          statement: [
+            {
+              effect: 'Allow',
+              action: ['*'],
+              condition: {
+                StringEquals: { 'iam:ResourceTag/product': 'devanity' },
+              },
+            },
+          ],
+        },
+      },
+    ];
+    expect(
+      allowed({
+        policies,
+        chain: chain(NAME, {
+          tagBags: [{}],
+          systemTagBags: [{ product: 'devanity' }],
+        }),
+        action: 'x:Y',
+      })
+    ).toBe(false);
+  });
+
+  test('the check context cannot supply a system tag', () => {
+    const context = { 'iam:SystemTag/product': 'devanity' };
+    expect(
+      allowed({
+        policies: onSystemTag('Allow'),
+        chain: chain(NAME),
+        action: 'x:Y',
+        context,
+      })
+    ).toBe(false);
+    expect(
+      allowed({
+        policies: onSystemTag('Deny', 'StringNotEquals'),
+        chain: chain(NAME),
+        action: 'x:Y',
+        context,
+      })
+    ).toBe(false);
+  });
+
+  test('every tagged node must allow', () => {
+    const twoNodes = chain(NAME, {
+      tagBags: [{}, {}],
+      systemTagBags: [{ product: 'devanity' }, {}],
+    });
+    expect(
+      allowed({
+        policies: onSystemTag('Allow'),
+        chain: twoNodes,
+        action: 'x:Y',
+      })
+    ).toBe(false);
+    expect(
+      allowed({ policies: onSystemTag('Deny'), chain: twoNodes, action: 'x:Y' })
+    ).toBe(false);
+  });
+
+  test('system-tag bags that do not pair with the tag bags are refused', () => {
+    const policies = [{ owner: TOP, document: allow(['*']) }];
+    for (const extra of [
+      { tagBags: [{}], systemTagBags: [] },
+      { tagBags: [], systemTagBags: [{ product: 'devanity' }] },
+      { tagBags: [{}], systemTagBags: [{}, {}] },
+    ]) {
+      expect(
+        allowed({ policies, chain: chain(NAME, extra), action: 'x:Y' })
+      ).toBe(false);
+    }
+  });
+});
+
+describe('request-context keys', () => {
+  const withFamilies = createIam({
+    prefix: 'srn:',
+    requestContextFamilies: ['CallerContext'],
+    modules: [],
+  });
+  const NAME = 'srn:project/prj_a/task/tsk_1';
+  const policies = (effect: 'Allow' | 'Deny'): OwnedPolicy[] => {
+    return [
+      ...(effect === 'Deny' ? [{ owner: TOP, document: allow(['*']) }] : []),
+      {
+        owner: TOP,
+        document: {
+          statement: [
+            {
+              effect,
+              action: ['*'],
+              condition: {
+                StringEquals: { 'iam:CallerContext/product': 'devanity' },
+              },
+            },
+          ],
+        },
+      },
+    ];
+  };
+  const decide = (
+    effect: 'Allow' | 'Deny',
+    context?: Record<string, string>
+  ): boolean => {
+    return withFamilies.decideOnChain({
+      policies: policies(effect),
+      chain: chain(NAME),
+      action: 'x:Y',
+      context,
+    }).allowed;
+  };
+
+  test('are read from the check context', () => {
+    const devanity = { 'iam:CallerContext/product': 'devanity' };
+    const other = { 'iam:CallerContext/product': 'other' };
+    expect(decide('Allow', devanity)).toBe(true);
+    expect(decide('Allow', other)).toBe(false);
+    expect(decide('Deny', devanity)).toBe(false);
+    expect(decide('Deny', other)).toBe(true);
+  });
+
+  test('absent, an Allow grants nothing and a Deny applies', () => {
+    expect(decide('Allow')).toBe(false);
+    expect(decide('Deny')).toBe(false);
+    expect(decide('Deny', {})).toBe(false);
+  });
+});

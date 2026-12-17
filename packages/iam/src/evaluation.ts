@@ -30,6 +30,11 @@ export type ResourceChain = {
   links: readonly ResourceLink[];
   /** One bag per tagged node of the chain, an empty bag included. */
   tagBags: readonly Record<string, string>[];
+  /**
+   * The system tags of the same nodes, in the same order; omit when no node
+   * carries any. A list that does not pair with `tagBags` is refused.
+   */
+  systemTagBags?: readonly Record<string, string>[];
 };
 
 export type Evaluator = ReturnType<typeof createEvaluator>;
@@ -93,20 +98,42 @@ const createReach = (names: ResourceNames) => {
   return { ownerRoot, withinReach, chainMatches };
 };
 
+/** One node's context; a system tag comes from its bag only, never from the check. */
 const tagContext = (args: {
   conditions: Conditions;
   leafType: string;
   bag: Record<string, string>;
+  systemBag: Record<string, string>;
   base: Record<string, string>;
 }): Record<string, string> => {
-  const context: Record<string, string> = {
-    ...args.base,
-    [args.conditions.resourceTypeKey]: args.leafType,
-  };
+  const { conditions } = args;
+  const context: Record<string, string> = Object.fromEntries(
+    Object.entries(args.base).filter(([key]) => {
+      return !key.startsWith(conditions.systemTagKeyPrefix);
+    })
+  );
+  context[conditions.resourceTypeKey] = args.leafType;
   for (const [key, value] of Object.entries(args.bag)) {
-    context[args.conditions.resourceTagKey(key)] = value;
+    context[conditions.resourceTagKey(key)] = value;
+  }
+  for (const [key, value] of Object.entries(args.systemBag)) {
+    context[conditions.systemTagKey(key)] = value;
   }
   return context;
+};
+
+/** The chain's nodes as pairs of bags; `null` when the two lists do not pair. */
+const nodeBags = (
+  chain: ResourceChain
+):
+  | { bag: Record<string, string>; systemBag: Record<string, string> }[]
+  | null => {
+  const { tagBags, systemTagBags } = chain;
+  if (systemTagBags && systemTagBags.length !== tagBags.length) return null;
+  if (tagBags.length === 0) return [{ bag: {}, systemBag: {} }];
+  return tagBags.map((bag, i) => {
+    return { bag, systemBag: systemTagBags?.[i] ?? {} };
+  });
 };
 
 /** The type a chain is decided as; a path alias names a place, so its chain states it. */
@@ -191,12 +218,13 @@ export const createEvaluator = (args: {
   }): PolicyDecision => {
     const leafType = chainLeafType({ names, chain: check.chain });
     if (leafType === undefined) return { allowed: false, denial: null };
-    const bags = check.chain.tagBags.length > 0 ? check.chain.tagBags : [{}];
-    for (const bag of bags) {
+    const nodes = nodeBags(check.chain);
+    if (nodes === null) return { allowed: false, denial: null };
+    for (const node of nodes) {
       const context = tagContext({
         conditions,
         leafType,
-        bag,
+        ...node,
         base: check.context ?? {},
       });
       const decision = decideOnce({ ...check, context });
