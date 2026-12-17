@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 0.3.0 (2026-12-17)
+
+### Features
+
+- **auth-core:** oidc verifier takes a jwks uri, an audience and an injected fetch ([#1498](https://github.com/ttoss/ttoss/issues/1498)) ([c63f74d](https://github.com/ttoss/ttoss/commit/c63f74db9233b1d8a589c3e989c4ba04f4b72fa6))
+- **iam:** system-tag and request-context condition key families ([#1513](https://github.com/ttoss/ttoss/issues/1513)) ([d6ab901](https://github.com/ttoss/ttoss/commit/d6ab901f878fd60993d642b2e652ba2dfd15164d))
+
 ## [0.2.2](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fiam-postgresdb%400.2.1...%40ttoss%2Fiam-postgresdb%400.2.2) (2026-12-06)
 
 **Note:** Version bump only for package @ttoss/iam-postgresdb
