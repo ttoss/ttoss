@@ -60,6 +60,8 @@ const ROWS: Row[] = IDS.flatMap((id, i) => {
       parentId: PARENTS[p],
       tags: BAGS[(i * 3 + j) % BAGS.length],
       parentTags: BAGS[p % BAGS.length],
+      systemTags: BAGS[(i + j * 2 + 1) % BAGS.length],
+      parentSystemTags: BAGS[(p + 2) % BAGS.length],
     };
   });
 });
@@ -85,6 +87,7 @@ beforeAll(async () => {
     {
       publicId: { type: DataTypes.STRING, allowNull: false },
       tags: { type: DataTypes.JSONB },
+      systemTags: { type: DataTypes.JSONB },
     },
     { sequelize, underscored: true, tableName: 'iam_stores' }
   );
@@ -94,6 +97,7 @@ beforeAll(async () => {
       publicId: { type: DataTypes.STRING, allowNull: false },
       path: { type: DataTypes.STRING },
       tags: { type: DataTypes.JSONB },
+      systemTags: { type: DataTypes.JSONB },
     },
     { sequelize, underscored: true, tableName: 'iam_items' }
   );
@@ -101,7 +105,11 @@ beforeAll(async () => {
   await sequelize.sync({ force: true });
   const stores = await Store.bulkCreate(
     PARENTS.map((publicId, p) => {
-      return { publicId, tags: BAGS[p % BAGS.length] };
+      return {
+        publicId,
+        tags: BAGS[p % BAGS.length],
+        systemTags: BAGS[(p + 2) % BAGS.length],
+      };
     })
   );
   await Item.bulkCreate(
@@ -111,6 +119,7 @@ beforeAll(async () => {
         publicId: row.id,
         path: row.path,
         tags: row.tags,
+        systemTags: row.systemTags,
         storeId: stores[PARENTS.indexOf(row.parentId ?? '')].get('id'),
       };
     })
@@ -194,50 +203,52 @@ const LEAVES: { title: string; filter: RowFilter }[] = [
       filter: { kind: 'path', regex } as RowFilter,
     };
   }),
-  ...(['row', 'parent'] as const).flatMap((source) => {
-    return [
-      ...['red', 'r_d', '50%', 'back\\slash'].map((value) => {
-        return {
-          title: `${source} team = ${value}`,
+  ...(['row', 'parent', 'rowSystem', 'parentSystem'] as const).flatMap(
+    (source) => {
+      return [
+        ...['red', 'r_d', '50%', 'back\\slash'].map((value) => {
+          return {
+            title: `${source} team = ${value}`,
+            filter: {
+              kind: 'tagEquals',
+              source,
+              key: 'team',
+              value,
+            } as RowFilter,
+          };
+        }),
+        {
+          title: `${source} a/b = x"y`,
           filter: {
             kind: 'tagEquals',
             source,
-            key: 'team',
-            value,
+            key: 'a/b',
+            value: 'x"y',
           } as RowFilter,
-        };
-      }),
-      {
-        title: `${source} a/b = x"y`,
-        filter: {
-          kind: 'tagEquals',
-          source,
-          key: 'a/b',
-          value: 'x"y',
-        } as RowFilter,
-      },
-      ...['re*', 'r?d', '*%', '*', '', 'back\\*'].map((pattern) => {
-        return {
-          title: `${source} team like ${pattern}`,
+        },
+        ...['re*', 'r?d', '*%', '*', '', 'back\\*'].map((pattern) => {
+          return {
+            title: `${source} team like ${pattern}`,
+            filter: {
+              kind: 'tagLike',
+              source,
+              key: 'team',
+              pattern,
+            } as RowFilter,
+          };
+        }),
+        {
+          title: `${source} missing like *`,
           filter: {
             kind: 'tagLike',
             source,
-            key: 'team',
-            pattern,
+            key: 'nope',
+            pattern: '*',
           } as RowFilter,
-        };
-      }),
-      {
-        title: `${source} missing like *`,
-        filter: {
-          kind: 'tagLike',
-          source,
-          key: 'nope',
-          pattern: '*',
-        } as RowFilter,
-      },
-    ];
-  }),
+        },
+      ];
+    }
+  ),
 ];
 
 const leaf = (title: string): RowFilter => {
@@ -305,6 +316,13 @@ const CONDITIONS: (Condition | undefined)[] = [
   { StringEquals: { 'iam:ResourceTag/owner': '${iam:ActorId}' } },
   // An operator nothing knows, which a caller skipping validation can store.
   Object.fromEntries([['NumericEquals', { 'iam:ResourceTag/team': 'r*' }]]),
+  { StringEquals: { 'iam:SystemTag/team': 'red' } },
+  { StringNotEquals: { 'iam:SystemTag/team': 'red' } },
+  { StringLike: { 'iam:SystemTag/team': 'r*' } },
+  {
+    StringEquals: { 'iam:SystemTag/team': 'red' },
+    StringNotEquals: { 'iam:ResourceTag/team': 'red' },
+  },
 ];
 
 const LISTS: { title: string; list: ListedRows }[] = [
@@ -317,6 +335,8 @@ const LISTS: { title: string; list: ListedRows }[] = [
       hasPath: true,
       rowTagged: true,
       parentTagged: true,
+      rowSystemTagged: true,
+      parentSystemTagged: true,
     },
   },
   {

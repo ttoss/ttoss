@@ -23,7 +23,14 @@ export type RowColumns = {
   tags?: ColumnSpec;
   /** The parent's JSONB tag bag; required to list across tagged parents. */
   parentTags?: ColumnSpec;
+  /** The row's JSONB system-tag bag; by default `system_tags` of the row's table. */
+  systemTags?: ColumnSpec;
+  /** The parent's JSONB system-tag bag; by default `system_tags` beside `parentTags`. */
+  parentSystemTags?: ColumnSpec;
 };
+
+/** A field name, so an unqualified function argument reads it as is. */
+const SYSTEM_TAGS_COLUMN = 'system_tags';
 
 const underscore = (column: string): string => {
   return column.replace(/[A-Z]/g, (letter) => {
@@ -71,16 +78,33 @@ const required = (args: {
   return spec;
 };
 
+const TAG_COLUMNS: Record<TagSource, keyof RowColumns> = {
+  row: 'tags',
+  parent: 'parentTags',
+  rowSystem: 'systemTags',
+  parentSystem: 'parentSystemTags',
+};
+
+/** `columns` with each system-tag bag defaulted beside its tag bag. */
+const withSystemTags = (columns: RowColumns): RowColumns => {
+  const beside = (spec: ColumnSpec | undefined): ColumnSpec => {
+    return { column: SYSTEM_TAGS_COLUMN, alias: spec?.alias };
+  };
+  return {
+    ...columns,
+    systemTags: columns.systemTags ?? beside(columns.tags),
+    parentSystemTags:
+      columns.parentSystemTags ??
+      (columns.parentTags && beside(columns.parentTags)),
+  };
+};
+
 const tagsColumn = (
   columns: RowColumns,
   source: TagSource,
   kind: RowFilter['kind']
 ) => {
-  return required({
-    columns,
-    name: source === 'row' ? 'tags' : 'parentTags',
-    filter: kind,
-  });
+  return required({ columns, name: TAG_COLUMNS[source], filter: kind });
 };
 
 /**
@@ -148,6 +172,7 @@ export const toSequelizeWhere = (args: {
   filter: RowFilter;
   columns: RowColumns;
 }): WhereOptions => {
+  const columns = withSystemTags(args.columns);
   const render: Render = (filter) => {
     switch (filter.kind) {
       case 'all':
@@ -162,7 +187,7 @@ export const toSequelizeWhere = (args: {
         // Wrapped so `NOT` applies to a `Sequelize.where` leaf as to an object.
         return { [Op.not]: { [Op.and]: [render(filter.filter)] } };
       default:
-        return renderLeaf({ filter, columns: args.columns });
+        return renderLeaf({ filter, columns });
     }
   };
   return render(args.filter);

@@ -1,7 +1,10 @@
 import { matchGlob } from './glob';
 
-/** Whose tags a tag test reads: the row's own, or its parent's. */
-export type TagSource = 'row' | 'parent';
+/**
+ * Whose bag a tag test reads: the row's tags, its parent's, or the system
+ * tags of either, which only the platform writes.
+ */
+export type TagSource = 'row' | 'parent' | 'rowSystem' | 'parentSystem';
 
 /**
  * Which rows of one listed type a caller may read, store-independent. Every
@@ -66,6 +69,15 @@ export type FilteredRow = {
   path?: string | null;
   tags?: Record<string, string> | null;
   parentTags?: Record<string, string> | null;
+  systemTags?: Record<string, string> | null;
+  parentSystemTags?: Record<string, string> | null;
+};
+
+const BAGS: Record<TagSource, keyof FilteredRow> = {
+  row: 'tags',
+  parent: 'parentTags',
+  rowSystem: 'systemTags',
+  parentSystem: 'parentSystemTags',
 };
 
 /** The bag's own value for `key`; never one inherited from `Object.prototype`. */
@@ -74,8 +86,10 @@ const tagValue = (args: {
   source: TagSource;
   key: string;
 }): string | undefined => {
-  const bag = args.source === 'row' ? args.row.tags : args.row.parentTags;
-  return bag && Object.hasOwn(bag, args.key) ? bag[args.key] : undefined;
+  const bag = args.row[BAGS[args.source]];
+  return bag && typeof bag === 'object' && Object.hasOwn(bag, args.key)
+    ? bag[args.key]
+    : undefined;
 };
 
 type Leaf<K extends RowFilter['kind']> = Extract<RowFilter, { kind: K }>;

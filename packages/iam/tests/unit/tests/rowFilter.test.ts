@@ -82,6 +82,26 @@ describe('matchesRow', () => {
       { id: 'x', tags: null },
       true,
     ],
+    [
+      { kind: 'tagEquals', source: 'rowSystem', key: 'team', value: 'red' },
+      { id: 'x', systemTags: { team: 'red' } },
+      true,
+    ],
+    [
+      { kind: 'tagEquals', source: 'rowSystem', key: 'team', value: 'red' },
+      { id: 'x', tags: { team: 'red' }, systemTags: {} },
+      false,
+    ],
+    [
+      { kind: 'tagEquals', source: 'parentSystem', key: 'team', value: 'red' },
+      { id: 'x', parentTags: { team: 'red' }, parentSystemTags: null },
+      false,
+    ],
+    [
+      { kind: 'tagLike', source: 'parentSystem', key: 'team', pattern: 're*' },
+      { id: 'x', parentSystemTags: { team: 'red' } },
+      true,
+    ],
   ] as [RowFilter, Parameters<typeof matchesRow>[0]['row'], boolean][])(
     '%j on %j is %s',
     (filter, row, expected) => {

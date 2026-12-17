@@ -1,4 +1,5 @@
 import {
+  type Condition,
   createConditions,
   hasUnboundVariable,
   ownedBy,
@@ -43,6 +44,105 @@ describe('createConditions', () => {
     expect(conditions.isPlatformConditionKey('iam:RequestTag/a')).toBe(true);
     expect(conditions.isPlatformConditionKey('iam:ResourceTag/')).toBe(false);
     expect(conditions.isPlatformConditionKey('iam:Other')).toBe(false);
+  });
+});
+
+describe('system tags and request-context families', () => {
+  const withFamilies = createConditions({
+    namespace: 'iam',
+    requestContextFamilies: ['CallerContext'],
+  });
+
+  test('names the system-tag key and accepts it as a platform key', () => {
+    expect(withFamilies.systemTagKey('team')).toBe('iam:SystemTag/team');
+    expect(withFamilies.isPlatformConditionKey('iam:SystemTag/team')).toBe(
+      true
+    );
+    expect(withFamilies.isPlatformConditionKey('iam:SystemTag/')).toBe(false);
+  });
+
+  test('accepts a configured family and refuses any other', () => {
+    expect(
+      withFamilies.isPlatformConditionKey('iam:CallerContext/product')
+    ).toBe(true);
+    expect(withFamilies.isPlatformConditionKey('iam:CallerContext/')).toBe(
+      false
+    );
+    expect(withFamilies.isPlatformConditionKey('iam:CallerContext')).toBe(
+      false
+    );
+    expect(withFamilies.isPlatformConditionKey('iam:Other/product')).toBe(
+      false
+    );
+    expect(conditions.isPlatformConditionKey('iam:CallerContext/product')).toBe(
+      false
+    );
+    expect(withFamilies.requestContextKeyPrefixes).toEqual([
+      'iam:CallerContext/',
+    ]);
+  });
+
+  test.each([
+    ['callerContext', 'must match'],
+    ['Caller/Context', 'must match'],
+    ['ResourceTag', 'is reserved'],
+    ['RequestTag', 'is reserved'],
+    ['SystemTag', 'is reserved'],
+    ['ResourceType', 'is reserved'],
+  ])('refuses family %j', (family, message) => {
+    expect(() => {
+      return createConditions({
+        namespace: 'iam',
+        requestContextFamilies: [family],
+      });
+    }).toThrow(message);
+  });
+
+  describe('a request-context key', () => {
+    const key = 'iam:CallerContext/product';
+
+    test.each([
+      ['StringEquals', 'devanity', 'devanity', true],
+      ['StringEquals', 'devanity', 'other', false],
+      ['StringNotEquals', 'devanity', 'other', true],
+      ['StringNotEquals', 'devanity', 'devanity', false],
+      ['StringLike', 'dev*', 'devanity', true],
+      ['StringLike', 'dev*', 'other', false],
+    ] as const)(
+      '%s %j against %j is %s under either effect',
+      (op, expected, actual, holds) => {
+        for (const effect of ['Allow', 'Deny'] as const) {
+          expect(
+            withFamilies.evaluateCondition({
+              condition: { [op]: { [key]: expected } },
+              context: { [key]: actual },
+              effect,
+            })
+          ).toBe(holds);
+        }
+      }
+    );
+
+    test.each(['StringEquals', 'StringNotEquals', 'StringLike'] as const)(
+      'absent under %s: an Allow grants nothing and a Deny applies',
+      (op) => {
+        const condition = { [op]: { [key]: 'devanity' } };
+        expect(
+          withFamilies.evaluateCondition({
+            condition,
+            context: {},
+            effect: 'Allow',
+          })
+        ).toBe(false);
+        expect(
+          withFamilies.evaluateCondition({
+            condition,
+            context: {},
+            effect: 'Deny',
+          })
+        ).toBe(true);
+      }
+    );
   });
 });
 

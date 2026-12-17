@@ -9,6 +9,14 @@ import {
 } from './types';
 
 const NAMESPACE = /^[a-z][a-z0-9]*$/;
+const FAMILY = /^[A-Z][A-Za-z0-9]*$/;
+/** The families a namespace supplies itself; a request-context family is any other. */
+const RESERVED_FAMILIES = [
+  'ResourceType',
+  'ResourceTag',
+  'RequestTag',
+  'SystemTag',
+];
 const VARIABLE_PATTERN = /\$\{([^}]*)\}/g;
 
 export type ConditionsConfig = {
@@ -16,6 +24,11 @@ export type ConditionsConfig = {
   namespace: string;
   /** The variables a condition value may name, such as `iam:ActorId`. */
   variables?: readonly string[];
+  /**
+   * Families of keys whose values the deployment supplies in a check's
+   * `context`, such as `CallerContext` for `iam:CallerContext/<key>`.
+   */
+  requestContextFamilies?: readonly string[];
 };
 
 export type Conditions = ReturnType<typeof createConditions>;
@@ -47,13 +60,40 @@ export const hasUnboundVariable = (value: string): boolean => {
   return value.includes('${');
 };
 
+const validateFamilies = (families: readonly string[]): void => {
+  for (const family of families) {
+    if (!FAMILY.test(family)) {
+      throw new Error(`family '${family}' must match ${FAMILY.source}`);
+    }
+    if (RESERVED_FAMILIES.includes(family)) {
+      throw new Error(`family '${family}' is reserved`);
+    }
+  }
+};
+
+const startsAKey = (key: string, prefix: string): boolean => {
+  return key.startsWith(prefix) && key.length > prefix.length;
+};
+
 /** The keys a namespace supplies to a condition. */
-const createConditionKeys = (namespace: string) => {
+const createConditionKeys = (args: {
+  namespace: string;
+  requestContextFamilies: readonly string[];
+}) => {
+  const { namespace } = args;
   const resourceTypeKey = `${namespace}:ResourceType`;
   /** Followed by a tag name, verbatim. */
   const resourceTagKeyPrefix = `${namespace}:ResourceTag/`;
   /** Followed by a tag name: the value the request writes for that tag. */
   const requestTagKeyPrefix = `${namespace}:RequestTag/`;
+  /** Followed by a system tag name, read from the resource's system tags only. */
+  const systemTagKeyPrefix = `${namespace}:SystemTag/`;
+  /** Each followed by a key the deployment supplies in a check's context. */
+  const requestContextKeyPrefixes = args.requestContextFamilies.map(
+    (family) => {
+      return `${namespace}:${family}/`;
+    }
+  );
 
   const resourceTagKey = (tag: string): string => {
     return `${resourceTagKeyPrefix}${tag}`;
@@ -61,6 +101,17 @@ const createConditionKeys = (namespace: string) => {
 
   const requestTagKey = (tag: string): string => {
     return `${requestTagKeyPrefix}${tag}`;
+  };
+
+  const systemTagKey = (tag: string): string => {
+    return `${systemTagKeyPrefix}${tag}`;
+  };
+
+  /** Whether `key` belongs to a request-context family the deployment declared. */
+  const isRequestContextKey = (key: string): boolean => {
+    return requestContextKeyPrefixes.some((prefix) => {
+      return startsAKey(key, prefix);
+    });
   };
 
   /**
@@ -74,8 +125,13 @@ const createConditionKeys = (namespace: string) => {
   /** Whether `key` is one the namespace supplies to every check that has it. */
   const isPlatformConditionKey = (key: string): boolean => {
     if (key === resourceTypeKey) return true;
-    return [resourceTagKeyPrefix, requestTagKeyPrefix].some((prefix) => {
-      return key.startsWith(prefix) && key.length > prefix.length;
+    return [
+      resourceTagKeyPrefix,
+      requestTagKeyPrefix,
+      systemTagKeyPrefix,
+      ...requestContextKeyPrefixes,
+    ].some((prefix) => {
+      return startsAKey(key, prefix);
     });
   };
 
@@ -108,8 +164,12 @@ const createConditionKeys = (namespace: string) => {
     resourceTypeKey,
     resourceTagKeyPrefix,
     requestTagKeyPrefix,
+    systemTagKeyPrefix,
+    requestContextKeyPrefixes,
     resourceTagKey,
     requestTagKey,
+    systemTagKey,
+    isRequestContextKey,
     isActionConditionKey,
     isPlatformConditionKey,
     namesRequestTag,
@@ -185,18 +245,19 @@ const evaluate = (args: {
   condition: Condition;
   context: Record<string, string>;
   effect: Effect;
-  isActionConditionKey: (key: string) => boolean;
+  /** Whether the check alone supplies `key`, so its absence decides the condition. */
+  isSuppliedPerCheck: (key: string) => boolean;
 }): boolean => {
   const { condition, context } = args;
   const blocks: [string, Record<string, string> | undefined][] =
     Object.entries(condition);
-  // An action key the check does not carry fails closed under either effect.
-  const namesAbsentActionKey = blocks.some(([, block]) => {
+  // A per-check key the check does not carry fails closed under either effect.
+  const namesAbsentKey = blocks.some(([, block]) => {
     return Object.keys(block ?? {}).some((key) => {
-      return args.isActionConditionKey(key) && !Object.hasOwn(context, key);
+      return args.isSuppliedPerCheck(key) && !Object.hasOwn(context, key);
     });
   });
-  if (namesAbsentActionKey) return unsuppliedKeyHolds({ effect: args.effect });
+  if (namesAbsentKey) return unsuppliedKeyHolds({ effect: args.effect });
   return blocks.every(([op, block]) => {
     return Object.entries(block ?? {}).every(([key, expected]) => {
       // An operator nothing knows, like an unbound variable, has no comparison.
@@ -220,7 +281,12 @@ export const createConditions = (config: ConditionsConfig) => {
       throw new Error(`variable '${variable}' is not in '${namespace}:'`);
     }
   }
-  const keys = createConditionKeys(namespace);
+  const requestContextFamilies = [...(config.requestContextFamilies ?? [])];
+  validateFamilies(requestContextFamilies);
+  const keys = createConditionKeys({ namespace, requestContextFamilies });
+  const isSuppliedPerCheck = (key: string): boolean => {
+    return keys.isActionConditionKey(key) || keys.isRequestContextKey(key);
+  };
 
   const evaluateCondition = (args: {
     condition: Condition;
@@ -228,10 +294,7 @@ export const createConditions = (config: ConditionsConfig) => {
     /** The statement's effect, which decides a condition on an absent key. */
     effect: Effect;
   }): boolean => {
-    return evaluate({
-      ...args,
-      isActionConditionKey: keys.isActionConditionKey,
-    });
+    return evaluate({ ...args, isSuppliedPerCheck });
   };
 
   return {
