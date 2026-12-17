@@ -4,10 +4,10 @@ import { getTransformIgnorePatterns } from '@ttoss/test-utils';
 const config = jestUnitConfig({
   coverageThreshold: {
     global: {
-      statements: 97.7,
-      branches: 92.2,
-      lines: 98.2,
-      functions: 94.1,
+      statements: 97.85,
+      branches: 92.7,
+      lines: 98.3,
+      functions: 94.7,
     },
   },
   setupFilesAfterEnv: ['./setupTests.tsx'],

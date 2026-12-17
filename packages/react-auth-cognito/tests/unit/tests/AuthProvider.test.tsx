@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@ttoss/test-utils/react';
+import { act, renderHook, waitFor } from '@ttoss/test-utils/react';
 import {
   fetchAuthSession,
   fetchUserAttributes,
@@ -35,6 +35,13 @@ const mockUser = {
 const mockAccessToken = 'mockAccessToken';
 
 const mockIdToken = 'mockIdToken';
+
+// Runs every retry delay of a session load (timers are fake in every test).
+const runSessionLoadRetries = async () => {
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(10_000);
+  });
+};
 
 beforeAll(() => {
   (fetchAuthSession as jest.Mock).mockResolvedValue({
@@ -123,11 +130,84 @@ describe('a session Cognito no longer accepts', () => {
     rejectUserAttributes('NetworkError');
 
     const { result } = renderHook(useAuth, { wrapper: AuthProvider });
+    await runSessionLoadRetries();
 
     await waitFor(() => {
       expect(result.current.isAuthenticated).toBe(false);
     });
     expect(signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('a transient failure loading the session', () => {
+  afterEach(() => {
+    jest.mocked(fetchUserAttributes).mockResolvedValue(mockUser as never);
+  });
+
+  const transientError = (name: string) => {
+    const error = new Error('A network error has occurred.');
+    error.name = name;
+    return error;
+  };
+
+  test.each([
+    'NetworkError',
+    'TooManyRequestsException',
+    'ThrottlingException',
+  ])('keeps the user signed in when %s clears on a retry', async (name) => {
+    jest
+      .mocked(fetchUserAttributes)
+      .mockRejectedValueOnce(transientError(name))
+      .mockRejectedValueOnce(transientError(name));
+    const onError = jest.fn();
+
+    const { result } = renderHook(useAuth, {
+      wrapper: ({ children }) => {
+        return <AuthProvider onError={onError}>{children}</AuthProvider>;
+      },
+    });
+    await runSessionLoadRetries();
+
+    await waitFor(() => {
+      expect(result.current.isAuthenticated).toBe(true);
+    });
+    expect(fetchUserAttributes).toHaveBeenCalledTimes(3);
+    expect(onError).not.toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  test('reports the error once every retry failed', async () => {
+    const error = transientError('NetworkError');
+    jest.mocked(fetchUserAttributes).mockRejectedValue(error);
+    const onError = jest.fn();
+
+    const { result } = renderHook(useAuth, {
+      wrapper: ({ children }) => {
+        return <AuthProvider onError={onError}>{children}</AuthProvider>;
+      },
+    });
+    await runSessionLoadRetries();
+
+    await waitFor(() => {
+      expect(onError).toHaveBeenCalledTimes(1);
+    });
+    expect(onError).toHaveBeenCalledWith(error);
+    expect(fetchUserAttributes).toHaveBeenCalledTimes(4);
+    expect(result.current.isAuthenticated).toBe(false);
+  });
+
+  test('does not retry an error that rejects the session', async () => {
+    const error = new Error('rejected');
+    error.name = 'NotAuthorizedException';
+    jest.mocked(fetchUserAttributes).mockRejectedValue(error);
+
+    const { result } = renderHook(useAuth, { wrapper: AuthProvider });
+    await runSessionLoadRetries();
+
+    await waitFor(() => {
+      expect(result.current.isAuthenticated).toBe(false);
+    });
+    expect(fetchUserAttributes).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -137,8 +217,8 @@ describe('onError', () => {
   });
 
   test('receives the error when loading the session fails', async () => {
-    const error = new Error('network down');
-    error.name = 'NetworkError';
+    const error = new Error('Unexpected response');
+    error.name = 'InternalErrorException';
     jest.mocked(fetchUserAttributes).mockRejectedValue(error);
     const onError = jest.fn();
 
