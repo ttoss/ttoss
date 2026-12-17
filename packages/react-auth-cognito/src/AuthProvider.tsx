@@ -13,6 +13,43 @@ const STALE_SESSION_ERRORS = [
   'UserNotFoundException',
 ];
 
+// A failed request, not a verdict on the session: Amplify keeps the stored
+// tokens, so loading again moments later usually succeeds.
+const TRANSIENT_ERRORS = [
+  'NetworkError',
+  'TooManyRequestsException',
+  'ThrottlingException',
+];
+
+/**
+ * Waits before each new attempt to load the session after a transient error.
+ */
+const SESSION_LOAD_RETRY_DELAYS_MS = [500, 1000, 2000];
+
+const isTransientError = (error: unknown) => {
+  return error instanceof Error && TRANSIENT_ERRORS.includes(error.name);
+};
+
+const wait = (ms: number) => {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+};
+
+const getAuthDataRetryingTransientErrors = async () => {
+  for (const delay of SESSION_LOAD_RETRY_DELAYS_MS) {
+    try {
+      return await getAuthData();
+    } catch (error) {
+      if (!isTransientError(error)) {
+        throw error;
+      }
+      await wait(delay);
+    }
+  }
+  return getAuthData();
+};
+
 const isStaleSessionError = (error: unknown) => {
   return error instanceof Error && STALE_SESSION_ERRORS.includes(error.name);
 };
@@ -30,7 +67,8 @@ export type AuthProviderProps = {
   /**
    * Called when loading the stored session fails. The provider still renders
    * the user as signed out, so without this the failure is invisible — pass
-   * your error tracker here. Not called when nobody is signed in.
+   * your error tracker here. Not called when nobody is signed in, nor for a
+   * transient error (network, throttling) that a retry recovers from.
    */
   onError?: (error: unknown) => void;
 };
@@ -66,7 +104,7 @@ export const AuthProvider = (props: AuthProviderProps) => {
 
   const getAuthDataCallback = React.useCallback(async () => {
     try {
-      return await getAuthData();
+      return await getAuthDataRetryingTransientErrors();
     } catch (error) {
       if (!isSignedOutError(error)) {
         onErrorRef.current?.(error);
