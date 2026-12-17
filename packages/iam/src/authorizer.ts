@@ -26,6 +26,11 @@ export type AuthorizationCheck = {
   resourceType?: string;
   /** One bag per tagged node of the resource's chain. */
   tagBags?: readonly Record<string, string>[];
+  /**
+   * The system tags of the same nodes, in the same order; without `tagBags`,
+   * each pairs with an empty tag bag.
+   */
+  systemTagBags?: readonly Record<string, string>[];
   context?: Record<string, string>;
 };
 
@@ -123,7 +128,12 @@ export const createAuthorizer = <
       aliases,
       resourceType: check.resourceType,
       links: args.loadLinks ? await args.loadLinks({ name, check }) : [],
-      tagBags: check.tagBags ?? [],
+      tagBags:
+        check.tagBags ??
+        (check.systemTagBags ?? []).map(() => {
+          return {};
+        }),
+      systemTagBags: check.systemTagBags,
     };
   };
 

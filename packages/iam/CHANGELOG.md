@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.6.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fiam%400.5.0...%40ttoss%2Fiam%400.6.0) (2026-12-17)
+
+### Features
+
+- **iam:** createAuthorizer carries a check's systemTagBags onto the chain ([#1515](https://github.com/ttoss/ttoss/issues/1515)) ([8b66a6b](https://github.com/ttoss/ttoss/commit/8b66a6b98e9d4dc0f67813661bab5cdc6a7bedfa))
+
 # 0.5.0 (2026-12-17)
 
 ### Features
