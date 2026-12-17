@@ -266,6 +266,10 @@ const createConditionValidators = (context: Context) => {
             ...catalog().listActionConditionKeys(),
             `${conditions.resourceTagKeyPrefix}<tag>`,
             `${conditions.requestTagKeyPrefix}<tag>`,
+            `${conditions.systemTagKeyPrefix}<tag>`,
+            ...conditions.requestContextKeyPrefixes.map((prefix) => {
+              return `${prefix}<key>`;
+            }),
           ].join(', ')}`
         );
       }

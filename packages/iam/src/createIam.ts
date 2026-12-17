@@ -48,6 +48,11 @@ export type IamConfig = {
   /** The variables a condition value may name, such as `iam:ActorId`. */
   variables?: readonly string[];
   /**
+   * Families of condition keys the deployment supplies per check in its
+   * `context`, such as `CallerContext` for `iam:CallerContext/<key>`.
+   */
+  requestContextFamilies?: readonly string[];
+  /**
    * Every action the deployment enforces. A getter is read on every use; it
    * returns the same list until the registry changes.
    */
@@ -72,6 +77,7 @@ export const createIam = (config: IamConfig) => {
   const conditions = createConditions({
     namespace: config.namespace ?? 'iam',
     variables: config.variables,
+    requestContextFamilies: config.requestContextFamilies,
   });
   const catalog = catalogOf(config.modules);
   const { validatePolicyDocument } = createPolicyValidator({

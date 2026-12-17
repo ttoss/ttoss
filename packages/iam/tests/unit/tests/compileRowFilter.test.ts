@@ -17,6 +17,7 @@ const iam = createIam({
   prefix: 'srn:',
   pathAliasRootType: 'project',
   variables: ['iam:ActorId'],
+  requestContextFamilies: ['CallerContext'],
   modules: [],
 });
 
@@ -102,6 +103,89 @@ const SCENARIOS: Scenario[] = [
     }),
   },
   {
+    title: 'a flat type with tags and system tags',
+    list: {
+      root: ROOT,
+      resourceType: 'task',
+      rowTagged: true,
+      rowSystemTagged: true,
+    },
+    rows: ['tsk_1', 'tsk_2'].flatMap((id, i) => {
+      return BAGS.map((tags, j) => {
+        return {
+          id,
+          tags,
+          systemTags: BAGS[(i + j + 1) % BAGS.length],
+        };
+      });
+    }),
+  },
+  {
+    title: 'a type with system tags only',
+    list: { root: ROOT, resourceType: 'task', rowSystemTagged: true },
+    rows: BAGS.map((systemTags, i) => {
+      return { id: `tsk_${i}`, tags: { team: 'red' }, systemTags };
+    }),
+  },
+  {
+    title: 'a system-tagged type across tagged and system-tagged parents',
+    list: {
+      root: ROOT,
+      resourceType: 'task',
+      parent: { type: 'workflow' },
+      rowSystemTagged: true,
+      parentTagged: true,
+      parentSystemTagged: true,
+    },
+    rows: ['wfl_1', 'wfl_2'].flatMap((parentId, i) => {
+      return BAGS.map((systemTags, j) => {
+        return {
+          id: `tsk_${j}`,
+          parentId,
+          systemTags,
+          parentTags: BAGS[(i + j + 2) % BAGS.length],
+          parentSystemTags: BAGS[(i * 3 + j) % BAGS.length],
+        };
+      });
+    }),
+  },
+  {
+    title: 'a tagged type under one parent with both bags',
+    list: {
+      root: ROOT,
+      resourceType: 'task',
+      parent: {
+        type: 'workflow',
+        id: 'wfl_1',
+        tags: { team: 'blue' },
+        systemTags: { team: 'red' },
+      },
+      rowTagged: true,
+      rowSystemTagged: true,
+      parentTagged: true,
+      parentSystemTagged: true,
+    },
+    rows: BAGS.map((tags, i) => {
+      return {
+        id: `tsk_${i}`,
+        tags,
+        systemTags: BAGS[(i + 3) % BAGS.length],
+      };
+    }),
+  },
+  {
+    title: 'an untagged type under one parent whose system bag is unknown',
+    list: {
+      root: ROOT,
+      resourceType: 'task',
+      parent: { type: 'workflow', id: 'wfl_2' },
+      parentSystemTagged: true,
+    },
+    rows: ['tsk_1', 'tsk_2'].map((id) => {
+      return { id };
+    }),
+  },
+  {
     title: 'a flat untagged type',
     list: { root: ROOT, resourceType: 'agent' },
     rows: ['agt_1', 'agt_2', 'fil_1'].map((id) => {
@@ -151,6 +235,25 @@ const CONDITIONS: (Condition | undefined)[] = [
   { StringEquals: { 'iam:RequestTag/team': 'red' } },
   { StringNotEquals: { 'iam:RequestTag/team': 'red' } },
   { StringEquals: { 'tasks:Transition': 'close' } },
+  { StringEquals: { 'iam:SystemTag/team': 'red' } },
+  { StringNotEquals: { 'iam:SystemTag/team': 'red' } },
+  { StringLike: { 'iam:SystemTag/team': 're*' } },
+  { StringLike: { 'iam:SystemTag/team': '*' } },
+  { StringEquals: { 'iam:SystemTag/owner': '${iam:ActorId}' } },
+  {
+    StringEquals: { 'iam:SystemTag/team': 'red' },
+    StringNotEquals: { 'iam:ResourceTag/team': 'red' },
+  },
+  { StringEquals: { 'iam:CallerContext/product': 'devanity' } },
+  { StringNotEquals: { 'iam:CallerContext/product': 'devanity' } },
+  { StringLike: { 'iam:CallerContext/product': 'dev*' } },
+  {
+    StringEquals: {
+      'iam:CallerContext/product': 'devanity',
+      'iam:ResourceTag/team': 'red',
+    },
+  },
+  Object.fromEntries([['NumericEquals', { 'iam:SystemTag/team': 'red' }]]),
   { StringEquals: { 'iam:ResourceTag/owner': '${iam:ActorId}' } },
   {
     StringEquals: { 'iam:ResourceTag/team': 'red' },
@@ -259,6 +362,25 @@ const policySets = (): { title: string; sets: PolicySets }[] => {
   return out;
 };
 
+/** The parent's bags as evaluation reads them: the one parent's, or the row's. */
+const parentBagsOf = (list: ListedRows, row: FilteredRow) => {
+  if (list.parent?.id !== undefined) {
+    return {
+      parentBag: list.parent.tags,
+      parentSystemBag: list.parent.systemTags,
+    };
+  }
+  return { parentBag: row.parentTags, parentSystemBag: row.parentSystemTags };
+};
+
+/** The node's bag when the type carries it, else an empty one. */
+const bagIf = (
+  carried: boolean | undefined,
+  bag: Record<string, string> | null | undefined
+): Record<string, string> => {
+  return carried ? (bag ?? {}) : {};
+};
+
 const chainOf = (list: ListedRows, row: FilteredRow): ResourceChain => {
   const steps = [
     list.root,
@@ -267,8 +389,9 @@ const chainOf = (list: ListedRows, row: FilteredRow): ResourceChain => {
       : []),
     { type: list.resourceType, id: row.id },
   ];
-  const parentBag =
-    list.parent?.id === undefined ? row.parentTags : list.parent.tags;
+  const { parentBag, parentSystemBag } = parentBagsOf(list, row);
+  const parentNode = !!list.parentTagged || !!list.parentSystemTagged;
+  const rowNode = !!list.rowTagged || !!list.rowSystemTagged;
   return {
     name: iam.names.buildName({ steps }),
     aliases: row.path
@@ -281,8 +404,12 @@ const chainOf = (list: ListedRows, row: FilteredRow): ResourceChain => {
       : [],
     links: list.links ?? [],
     tagBags: [
-      ...(list.parentTagged ? [parentBag ?? {}] : []),
-      ...(list.rowTagged ? [row.tags ?? {}] : []),
+      ...(parentNode ? [bagIf(list.parentTagged, parentBag)] : []),
+      ...(rowNode ? [bagIf(list.rowTagged, row.tags)] : []),
+    ],
+    systemTagBags: [
+      ...(parentNode ? [bagIf(list.parentSystemTagged, parentSystemBag)] : []),
+      ...(rowNode ? [bagIf(list.rowSystemTagged, row.systemTags)] : []),
     ],
   };
 };
@@ -290,29 +417,50 @@ const chainOf = (list: ListedRows, row: FilteredRow): ResourceChain => {
 const allowedByEvaluation = (args: {
   sets: PolicySets;
   chain: ResourceChain;
+  context?: Record<string, string>;
 }): boolean => {
   return (
     args.sets.length > 0 &&
     args.sets.every((policies) => {
-      return iam.decideOnChain({ policies, chain: args.chain, action: ACTION })
-        .allowed;
+      return iam.decideOnChain({
+        policies,
+        chain: args.chain,
+        action: ACTION,
+        context: args.context,
+      }).allowed;
     })
   );
 };
 
+/** What a list request may carry; a system tag in it is never read. */
+const CONTEXTS: (Record<string, string> | undefined)[] = [
+  undefined,
+  {},
+  { 'iam:CallerContext/product': 'devanity' },
+  { 'iam:CallerContext/product': 'other' },
+  { 'iam:SystemTag/team': 'red' },
+];
+
 describe.each(SCENARIOS)('$title', ({ list, rows }) => {
   test.each(policySets())('$title', ({ sets }) => {
-    const filter = iam.compileRowFilter({
-      policies: sets,
-      action: ACTION,
-      list,
-    });
-    const disagreements = rows.filter((row) => {
-      return (
-        matchesRow({ filter, row }) !==
-        allowedByEvaluation({ sets, chain: chainOf(list, row) })
-      );
-    });
-    expect({ filter, disagreements }).toEqual({ filter, disagreements: [] });
+    for (const context of CONTEXTS) {
+      const filter = iam.compileRowFilter({
+        policies: sets,
+        action: ACTION,
+        list,
+        context,
+      });
+      const disagreements = rows.filter((row) => {
+        return (
+          matchesRow({ filter, row }) !==
+          allowedByEvaluation({ sets, chain: chainOf(list, row), context })
+        );
+      });
+      expect({ context, filter, disagreements }).toEqual({
+        context,
+        filter,
+        disagreements: [],
+      });
+    }
   });
 });

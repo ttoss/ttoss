@@ -30,8 +30,9 @@ pnpm add @ttoss/iam
   with the refusal.
 - Conditions use the operators in `CONDITION_OPERATORS` (`StringEquals`,
   `StringNotEquals`, `StringLike`) over platform keys (`iam:ResourceType`,
-  `iam:ResourceTag/<tag>`, `iam:RequestTag/<tag>`) and the action keys the
-  catalog declares. A key or variable the check does not supply, or an
+  `iam:ResourceTag/<tag>`, `iam:RequestTag/<tag>`, `iam:SystemTag/<tag>`), the
+  keys of each request-context family the deployment declares
+  (`iam:CallerContext/<key>`) and the action keys the catalog declares. A key or variable the check does not supply, or an
   operator outside that list, makes an `Allow` grant nothing and a `Deny`
   apply, in a check and in a listed row alike.
 
@@ -178,18 +179,72 @@ const filter = iam.compileRowFilter({
 matchesRow({ filter, row: { id: 'fil_1', path: '/docs/a.md', tags: {} } });
 ```
 
-| `list` field   | Meaning                                                          |
-| -------------- | ---------------------------------------------------------------- |
-| `root`         | The node every row sits under                                    |
-| `resourceType` | The listed type                                                  |
-| `parent`       | `{ type, id?, tags? }`: one parent, or every parent without `id` |
-| `hasPath`      | Rows carry a path alias under `root`                             |
-| `rowTagged`    | Rows carry their own tag bag                                     |
-| `parentTagged` | The parent type carries a tag bag                                |
-| `links`        | The live links of `root`                                         |
+| `list` field         | Meaning                                                                       |
+| -------------------- | ----------------------------------------------------------------------------- |
+| `root`               | The node every row sits under                                                 |
+| `resourceType`       | The listed type                                                               |
+| `parent`             | `{ type, id?, tags?, systemTags? }`: one parent, or every parent without `id` |
+| `hasPath`            | Rows carry a path alias under `root`                                          |
+| `rowTagged`          | Rows carry their own tag bag                                                  |
+| `parentTagged`       | The parent type carries a tag bag                                             |
+| `rowSystemTagged`    | Rows carry their own system-tag bag                                           |
+| `parentSystemTagged` | The parent type carries a system-tag bag                                      |
+| `links`              | The live links of `root`                                                      |
 
 A filter is `all`, `none`, `and`, `or`, `not`, or a leaf over a row's `id`,
-`parentId` (glob), `path` (regex) or tags (`tagEquals`, `tagLike`).
+`parentId` (glob), `path` (regex) or a tag bag (`tagEquals`, `tagLike`, whose
+`source` is `row`, `parent`, `rowSystem` or `parentSystem`).
+
+### System tags
+
+`iam:SystemTag/<tag>` reads a resource's system tags: a bag only the platform
+writes, beside the tenant's `tags`. A system-tag condition never reads `tags`,
+a resource-tag condition never reads system tags, and a check's `context`
+cannot supply a system tag. Give `decideOnChain` one system-tag bag per entry
+of `tagBags`, in the same order; a list that does not pair is refused:
+
+```ts
+iam.decideOnChain({
+  policies,
+  action: 'tasks:UpdateTask',
+  chain: {
+    name: 'srn:project/prj_1/workflow/wfl_1/task/tsk_1',
+    links: [],
+    tagBags: [{}, { team: 'red' }], // workflow, task
+    systemTagBags: [{ product: 'devanity' }, {}],
+  },
+});
+```
+
+A list declares them with `rowSystemTagged`, `parentSystemTagged` and
+`parent.systemTags`; the filter reads them through the `rowSystem` and
+`parentSystem` tag sources.
+
+### Request-context keys
+
+A deployment declares families of keys whose values it supplies per check:
+
+```ts
+const iam = createIam({
+  prefix: 'srn:',
+  requestContextFamilies: ['CallerContext'],
+  modules,
+});
+
+iam.decideOnChain({
+  policies,
+  action: 'tasks:UpdateTask',
+  chain,
+  context: { 'iam:CallerContext/product': 'devanity' },
+});
+```
+
+Validation accepts `iam:CallerContext/<key>` and still refuses any other
+`iam:` key. A family is PascalCase and never `ResourceType`, `ResourceTag`,
+`RequestTag` or `SystemTag`. Evaluation reads the key from `context`; absent,
+it makes an `Allow` grant nothing and a `Deny` apply, whatever the operator.
+`compileRowFilter` takes the same `context` and decides such a statement once
+for the request, never per row.
 
 ### Resource names
 

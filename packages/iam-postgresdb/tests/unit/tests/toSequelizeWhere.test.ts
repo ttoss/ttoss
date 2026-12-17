@@ -65,10 +65,64 @@ describe('toSequelizeWhere', () => {
       { kind: 'tagLike', source: 'parent', key: 'k', pattern: '*' },
       'parentTags',
     ],
+    [
+      { kind: 'tagEquals', source: 'parentSystem', key: 'k', value: 'v' },
+      'parentSystemTags',
+    ],
   ] as const)('refuses %j without its column', (filter, name) => {
     expect(() => {
       return toSequelizeWhere({ filter, columns: { id: { column: 'id' } } });
     }).toThrow(`needs the '${name}' column`);
+  });
+});
+
+describe('system tags', () => {
+  const filter = {
+    kind: 'tagEquals',
+    source: 'rowSystem',
+    key: 'k',
+    value: 'v',
+  } as const;
+
+  test('default to the system_tags column beside the tags', () => {
+    expect(
+      toSequelizeWhere({ filter, columns: { id: { column: 'id' } } })
+    ).toEqual(
+      toSequelizeWhere({
+        filter,
+        columns: {
+          id: { column: 'id' },
+          systemTags: { column: 'system_tags' },
+        },
+      })
+    );
+    const parent = { ...filter, source: 'parentSystem' } as const;
+    expect(
+      toSequelizeWhere({
+        filter: parent,
+        columns: {
+          id: { column: 'id' },
+          parentTags: { column: 'tags', alias: 'store' },
+        },
+      })
+    ).toEqual(
+      toSequelizeWhere({
+        filter: parent,
+        columns: {
+          id: { column: 'id' },
+          parentSystemTags: { column: 'system_tags', alias: 'store' },
+        },
+      })
+    );
+  });
+
+  test('read a configured column', () => {
+    const where = toSequelizeWhere({
+      filter,
+      columns: { id: { column: 'id' }, systemTags: { column: 'platformTags' } },
+    });
+    const [, test] = Reflect.get(where, Op.and) as object[];
+    expect(Object.keys(test)).toEqual(['platformTags']);
   });
 });
 
