@@ -162,6 +162,113 @@ describe('createAuthorizer', () => {
   });
 });
 
+describe('createAuthorizer system tags', () => {
+  const onSystemTag = (effect: 'Allow' | 'Deny'): LabeledPolicySets<string> => {
+    return [
+      {
+        principal: 'user',
+        sets: [
+          ownedBy({
+            owner: 'top',
+            documents: [
+              effect === 'Allow'
+                ? {
+                    statement: [
+                      {
+                        effect: 'Allow',
+                        action: ['*'],
+                        condition: {
+                          StringEquals: { 'iam:SystemTag/product': 'devanity' },
+                        },
+                      },
+                    ],
+                  }
+                : {
+                    statement: [
+                      { effect: 'Allow', action: ['*'] },
+                      {
+                        effect: 'Deny',
+                        action: ['*'],
+                        condition: {
+                          StringEquals: { 'iam:SystemTag/product': 'devanity' },
+                        },
+                        denial: { code: 'SYSTEM', message: 'System.' },
+                      },
+                    ],
+                  },
+            ],
+          }),
+        ],
+      },
+    ];
+  };
+
+  const authorizerOn = (effect: 'Allow' | 'Deny') => {
+    return createAuthorizer<string>({
+      evaluator: iam.evaluator,
+      getSets: async () => {
+        return onSystemTag(effect);
+      },
+    });
+  };
+
+  const resource = 'srn:project/p/task/t1';
+
+  test('an Allow reads the check system tags', async () => {
+    const authorizer = authorizerOn('Allow');
+    expect(
+      await authorizer.isAllowed({
+        action: 'tasks:GetTask',
+        resource,
+        systemTagBags: [{ product: 'devanity' }],
+      })
+    ).toBe(true);
+    expect(
+      await authorizer.isAllowed({
+        action: 'tasks:GetTask',
+        resource,
+        tagBags: [{ team: 'red' }],
+        systemTagBags: [{ product: 'other' }],
+      })
+    ).toBe(false);
+    expect(
+      await authorizer.isAllowed({ action: 'tasks:GetTask', resource })
+    ).toBe(false);
+  });
+
+  test('a Deny reads the check system tags and records its denial', async () => {
+    const authorizer = authorizerOn('Deny');
+    expect(
+      await authorizer.isAllowed({
+        action: 'tasks:UpdateTask',
+        resource,
+        tagBags: [{}, { team: 'red' }],
+        systemTagBags: [{ product: 'devanity' }, {}],
+      })
+    ).toBe(false);
+    expect(
+      authorizer.refusedBy({ action: 'tasks:UpdateTask', resource })
+    ).toEqual({
+      principal: 'user',
+      denial: { code: 'SYSTEM', message: 'System.' },
+    });
+    expect(
+      await authorizer.isAllowed({ action: 'tasks:GetTask', resource })
+    ).toBe(true);
+  });
+
+  test('a system-tag list that does not pair with the tag bags is refused', async () => {
+    expect(
+      await authorizerOn('Deny').isAllowed({
+        action: 'tasks:GetTask',
+        resource,
+        tagBags: [{}],
+        systemTagBags: [{}, {}],
+      })
+    ).toBe(false);
+  });
+});
+
 describe('policyGroupsAllow', () => {
   test('answers without recording', () => {
     const chain = { name: 'srn:project/p/task/locked', links: [], tagBags: [] };

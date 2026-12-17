@@ -155,6 +155,10 @@ authorizer.refusedBy({
 }); // { principal, denial } | undefined
 ```
 
+A check carries the resource's `tagBags` and `systemTagBags` onto the chain it
+decides (see [System tags](#system-tags)); a check giving only
+`systemTagBags` pairs each with an empty tag bag.
+
 ### List the rows a policy allows
 
 `compileRowFilter` turns policy sets into a store-independent `RowFilter` for
