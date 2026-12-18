@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.10.4](https://github.com/ttoss/ttoss/compare/%40ttoss%2Foauth-client%400.10.3...%40ttoss%2Foauth-client%400.10.4) (2026-12-18)
+
+**Note:** Version bump only for package @ttoss/oauth-client
+
 ## [0.10.3](https://github.com/ttoss/ttoss/compare/%40ttoss%2Foauth-client%400.10.2...%40ttoss%2Foauth-client%400.10.3) (2026-12-09)
 
 **Note:** Version bump only for package @ttoss/oauth-client

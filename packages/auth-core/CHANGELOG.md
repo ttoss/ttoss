@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.35.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fauth-core%400.34.0...%40ttoss%2Fauth-core%400.35.0) (2026-12-18)
+
+### Features
+
+- **auth-core:** token revocation endpoint (RFC 7009) ([#1516](https://github.com/ttoss/ttoss/issues/1516)) ([0e4aa91](https://github.com/ttoss/ttoss/commit/0e4aa91edad10f7f88969efe68b9e16ef7a56464))
+
 # [0.34.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fauth-core%400.33.0...%40ttoss%2Fauth-core%400.34.0) (2026-12-09)
 
 ### Features

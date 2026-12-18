@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.48.3](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-mcp%400.48.2...%40ttoss%2Fhttp-server-mcp%400.48.3) (2026-12-18)
+
+**Note:** Version bump only for package @ttoss/http-server-mcp
+
 ## [0.48.2](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fhttp-server-mcp%400.48.1...%40ttoss%2Fhttp-server-mcp%400.48.2) (2026-12-09)
 
 **Note:** Version bump only for package @ttoss/http-server-mcp
