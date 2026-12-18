@@ -16,16 +16,30 @@ export const resolveOAuthPaths = (
   options: OAuthServerOptions
 ): OAuthHandlers['paths'] => {
   return {
-    authorize: options.endpoints?.authorize ?? '/authorize',
-    token: options.endpoints?.token ?? '/token',
-    register: options.endpoints?.register ?? '/register',
-    jwks: options.endpoints?.jwks ?? '/.well-known/jwks.json',
+    authorize: '/authorize',
+    token: '/token',
+    register: '/register',
+    revoke: '/revoke',
+    jwks: '/.well-known/jwks.json',
+    ...Object.fromEntries(
+      Object.entries(options.endpoints ?? {}).filter(([, path]) => {
+        return path !== undefined;
+      })
+    ),
   };
 };
 
+/** How a client authenticates at the token and revocation endpoints. */
+export const CLIENT_AUTH_METHODS = [
+  'client_secret_basic',
+  'client_secret_post',
+  'none',
+];
+
 /**
  * The RFC 8414 Authorization Server Metadata document. `jwks_uri` appears only
- * with `signing`, since only then does the server publish keys.
+ * with `signing`, and `revocation_endpoint` only with `onRevokeToken`, since
+ * only then does the server serve them.
  */
 export const authorizationServerMetadataDocument = (args: {
   options: OAuthServerOptions;
@@ -41,11 +55,13 @@ export const authorizationServerMetadataDocument = (args: {
     response_types_supported: ['code'],
     grant_types_supported: supportedGrantTypes(options),
     code_challenge_methods_supported: ['S256'],
-    token_endpoint_auth_methods_supported: [
-      'client_secret_basic',
-      'client_secret_post',
-      'none',
-    ],
+    token_endpoint_auth_methods_supported: CLIENT_AUTH_METHODS,
+    ...(options.onRevokeToken
+      ? {
+          revocation_endpoint: joinUrl(issuer, paths.revoke),
+          revocation_endpoint_auth_methods_supported: CLIENT_AUTH_METHODS,
+        }
+      : {}),
     ...(scopesSupported ? { scopes_supported: scopesSupported } : {}),
     ...(signing ? { jwks_uri: joinUrl(issuer, paths.jwks) } : {}),
   };

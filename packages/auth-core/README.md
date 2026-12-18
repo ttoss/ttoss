@@ -543,6 +543,25 @@ const sessions = createRefreshRotation({
 });
 ```
 
+### Token revocation (RFC 7009)
+
+Pass `onRevokeToken` to serve `POST /revoke` and advertise it as `revocation_endpoint` (with `revocation_endpoint_auth_methods_supported`). The client authenticates as at the token endpoint, a public client by its `client_id`; the hook receives `{ token, tokenTypeHint, client }`, and the endpoint answers `200 {}` whether or not the token was known, so a caller learns nothing about it.
+
+`RefreshRotation.revoke({ token, client })` revokes a refresh token issued to that client, removing what a reuse would (`revokeOnReuse`), and returns its `{ clientId, subject }` so the app can end that grant's access tokens too; a token it does not know, or issued to another client, is left alone and returns `undefined`.
+
+```typescript
+const refresh = createRefreshRotation({ store });
+
+createOAuthHandlers({
+  // …
+  onRefreshToken: refresh.onRefreshToken,
+  onRevokeToken: async (args) => {
+    const owner = await refresh.revoke(args);
+    if (owner) await endGrant(owner);
+  },
+});
+```
+
 ### Opaque access tokens
 
 `createAccessTokenVerifier` verifies opaque, server-stored access tokens (and long-lived personal API keys) against any `AccessTokenStore`. Tokens are stored **hash-at-rest** — only the SHA-256 hash crosses the store boundary, so a store compromise leaks nothing usable. Verification is **default-deny** (an unknown or expired token returns `null` without revealing whether it ever existed) and **revocation is immediate** (a token removed via `delete`/`deleteBySubject` fails the next call). Mint the opaque value with `generateApiToken`; its default hashing matches the verifier, so no extra wiring is needed.

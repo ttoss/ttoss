@@ -409,6 +409,16 @@ export interface OnRefreshTokenArgs {
   scopes: string[];
 }
 
+/** Arguments passed to {@link OAuthServerOptions.onRevokeToken}. */
+export interface OnRevokeTokenArgs {
+  /** The token the client asks to revoke (RFC 7009 `token`). */
+  token: string;
+  /** The client's `token_type_hint` (`refresh_token`, `access_token`), if sent. */
+  tokenTypeHint?: string;
+  /** The authenticated client making the request. */
+  client: OAuthClient;
+}
+
 /** Result of validating a refresh token. Return `undefined` to reject. */
 export type OnRefreshTokenResult =
   { subject: string; scopes: string[]; familyId?: string } | undefined;
@@ -483,6 +493,14 @@ export interface OAuthServerOptions {
   onRefreshToken?: (
     args: OnRefreshTokenArgs
   ) => Promise<OnRefreshTokenResult> | OnRefreshTokenResult;
+  /**
+   * App-owned token revocation (RFC 7009). When set, the server serves the
+   * revocation endpoint and advertises it as `revocation_endpoint`. Revoke the
+   * token only when it was issued to `client`, and do nothing for a token you
+   * do not know: the endpoint answers `200 {}` either way, so a caller learns
+   * nothing about the token. `RefreshRotation.revoke` handles refresh tokens.
+   */
+  onRevokeToken?: (args: OnRevokeTokenArgs) => Promise<void> | void;
   /** Scopes advertised in discovery metadata (`scopes_supported`). */
   scopesSupported?: string[];
   /**
@@ -511,6 +529,8 @@ export interface OAuthServerOptions {
     token?: string;
     /** @default '/register' */
     register?: string;
+    /** @default '/revoke' */
+    revoke?: string;
     /** @default '/.well-known/jwks.json' */
     jwks?: string;
   };
@@ -519,7 +539,13 @@ export interface OAuthServerOptions {
 /** The runner-agnostic OAuth server handlers returned by {@link createOAuthHandlers}. */
 export interface OAuthHandlers {
   /** Resolved endpoint paths, for an adapter to mount routes on. */
-  paths: { authorize: string; token: string; register: string; jwks: string };
+  paths: {
+    authorize: string;
+    token: string;
+    register: string;
+    revoke: string;
+    jwks: string;
+  };
   /** RFC 8414 Authorization Server Metadata response. */
   authorizationServerMetadata: () => OAuthResponse;
   /** RFC 9728 Protected Resource Metadata response, or `undefined` if `resource` is unset. */
@@ -532,4 +558,9 @@ export interface OAuthHandlers {
   token: (request: OAuthRequest) => Promise<OAuthResponse>;
   /** Handle a `POST /register` request (Dynamic Client Registration, RFC 7591). */
   register: (request: OAuthRequest) => Promise<OAuthResponse>;
+  /**
+   * Handle a `POST /revoke` request (Token Revocation, RFC 7009). Present only
+   * when `onRevokeToken` is set.
+   */
+  revoke?: (request: OAuthRequest) => Promise<OAuthResponse>;
 }

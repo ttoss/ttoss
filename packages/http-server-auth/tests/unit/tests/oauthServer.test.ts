@@ -337,3 +337,54 @@ describe('createProtectedResourceMetadataMiddleware', () => {
     expect(res.text).toBe('downstream');
   });
 });
+
+describe('oauthServer — token revocation (RFC 7009)', () => {
+  test('without onRevokeToken, /revoke is not served', async () => {
+    const res = await request(buildApp().callback())
+      .post('/revoke')
+      .type('form')
+      .send({ token: 'refresh', client_id: 'client-abc' });
+    expect(res.status).toBe(404);
+  });
+
+  test('with onRevokeToken, /revoke answers 200 {} and hands over the token', async () => {
+    const onRevokeToken = jest.fn();
+    const app = buildApp({ onRevokeToken });
+
+    const res = await request(app.callback())
+      .post('/revoke')
+      .type('form')
+      .send({
+        token: 'refresh',
+        token_type_hint: 'refresh_token',
+        client_id: 'client-abc',
+        client_secret: 'secret-xyz',
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({});
+    expect(onRevokeToken).toHaveBeenCalledWith(
+      expect.objectContaining({
+        token: 'refresh',
+        tokenTypeHint: 'refresh_token',
+      })
+    );
+
+    const metadata = await request(app.callback()).get(
+      '/.well-known/oauth-authorization-server'
+    );
+    expect(metadata.body.revocation_endpoint).toBe(
+      'https://api.example.com/revoke'
+    );
+  });
+
+  test('a client that fails authentication gets 401', async () => {
+    const onRevokeToken = jest.fn();
+    const res = await request(buildApp({ onRevokeToken }).callback())
+      .post('/revoke')
+      .type('form')
+      .send({ token: 'refresh', client_id: 'client-abc' });
+    expect(res.status).toBe(401);
+    expect(onRevokeToken).not.toHaveBeenCalled();
+  });
+});

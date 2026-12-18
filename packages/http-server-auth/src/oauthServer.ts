@@ -111,6 +111,14 @@ export const oauthServer = (options: OAuthServerOptions): Router => {
     applyResponse(ctx, await engine.register(toAuthRequest(ctx)));
   });
 
+  // Served only with `onRevokeToken`, and advertised as `revocation_endpoint`.
+  const { revoke } = engine;
+  if (revoke) {
+    router.post(engine.paths.revoke, async (ctx: Context) => {
+      applyResponse(ctx, await revoke(toAuthRequest(ctx)));
+    });
+  }
+
   return router;
 };
 
