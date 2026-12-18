@@ -20,6 +20,7 @@ ttoss owns only the protocol: discovery metadata, PKCE verification, code exchan
 | PKCE S256 verification, single-use codes      | `onAuthorize` — login + consent UI, bound to your user model |
 | Discovery metadata (RFC 8414 / 9728), JWKS    | `issueTokens` or `signing` — mint tokens with your keys      |
 | `authorization_code` + `refresh_token` flow   | `onRefreshToken` — validate refresh tokens                   |
+| `/revoke` (RFC 7009), client authentication   | `onRevokeToken` — revoke what the client hands back          |
 
 ```mermaid
 sequenceDiagram
@@ -152,6 +153,10 @@ const authServer = oauthServer({
 ```
 
 The store persists only token hashes — plaintext tokens never touch your database — keyed so the `(clientId, subject)` owner is the unit revoked on reuse.
+
+## Token revocation
+
+A client that signs out, such as a CLI on `logout`, tells the server to drop its refresh token through `POST /revoke` ([RFC 7009](https://www.rfc-editor.org/rfc/rfc7009)), served and advertised as `revocation_endpoint` only when you pass `onRevokeToken`. The engine authenticates the client and answers `200` whatever the token was; your hook revokes it, and `refresh.revoke(args)` does that for rotated refresh tokens, returning the owner whose access tokens you then end. See [token revocation](/docs/modules/packages/auth-core#token-revocation-rfc-7009).
 
 ## Stores
 

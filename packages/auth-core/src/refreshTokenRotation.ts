@@ -84,6 +84,14 @@ export interface IssueRefreshTokenArgs {
   familyId?: string;
 }
 
+/** Arguments for {@link RefreshRotation.revoke}. */
+export interface RevokeRefreshTokenArgs {
+  /** The refresh token presented for revocation. */
+  token: string;
+  /** The authenticated client asking to revoke it. */
+  client: OAuthClient;
+}
+
 /** The refresh-rotation helpers returned by {@link createRefreshRotation}. */
 export interface RefreshRotation {
   /**
@@ -98,6 +106,16 @@ export interface RefreshRotation {
    * the refresh. Pass it straight to `createOAuthHandlers`.
    */
   onRefreshToken: (args: OnRefreshTokenArgs) => Promise<OnRefreshTokenResult>;
+  /**
+   * Revokes a refresh token for RFC 7009, removing what a reuse would
+   * (`revokeOnReuse`): its session, or every token of its owner. A token
+   * issued to another client, or unknown, is left alone and answers
+   * `undefined`; otherwise the owner is returned, so the app can end the
+   * grant's access tokens too. Call it from `onRevokeToken`.
+   */
+  revoke: (
+    args: RevokeRefreshTokenArgs
+  ) => Promise<{ clientId: string; subject: string } | undefined>;
 }
 
 /**
@@ -276,5 +294,16 @@ export const createRefreshRotation = (
     };
   };
 
-  return { issue, onRefreshToken };
+  const revokeToken = async (
+    args: RevokeRefreshTokenArgs
+  ): Promise<{ clientId: string; subject: string } | undefined> => {
+    const stored = await store.get(hashToken(args.token));
+    if (!stored || stored.clientId !== args.client.client_id) {
+      return undefined;
+    }
+    await revoke(stored);
+    return { clientId: stored.clientId, subject: stored.subject };
+  };
+
+  return { issue, onRefreshToken, revoke: revokeToken };
 };

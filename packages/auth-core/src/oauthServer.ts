@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { asString, authenticateClient } from './authenticateClient';
 import { resolveIssueTokens } from './issueAccessToken';
 import { verifyPkceChallenge } from './oauth';
+import { invalidClient, oauthError } from './oauthErrors';
+import { handleRevoke } from './oauthRevocation';
 import {
   authorizationServerMetadataDocument,
   resolveOAuthPaths,
@@ -47,25 +49,6 @@ const generateToken = (bytes = 32): string => {
 const parseScopes = (scope: unknown): string[] => {
   const value = asString(scope);
   return value ? value.split(' ').filter(Boolean) : [];
-};
-
-const oauthError = (
-  status: number,
-  error: string,
-  description: string
-): OAuthResponse => {
-  return { status, body: { error, error_description: description } };
-};
-
-/**
- * RFC 6749 §5.2: a 401 `invalid_client` carries a `WWW-Authenticate` challenge
- * for the scheme the token endpoint accepts.
- */
-const invalidClient = (): OAuthResponse => {
-  return {
-    ...oauthError(401, 'invalid_client', 'client authentication failed'),
-    headers: { 'WWW-Authenticate': 'Basic' },
-  };
 };
 
 const buildTokenResponse = (
@@ -420,7 +403,7 @@ const handleRegister = async (
 export const createOAuthHandlers = (
   options: OAuthServerOptions
 ): OAuthHandlers => {
-  const { issuer, scopesSupported, resource, signing } = options;
+  const { issuer, scopesSupported, resource, signing, onRevokeToken } = options;
   const paths = resolveOAuthPaths(options);
   const resolved: ResolvedOptions = {
     ...options,
@@ -489,6 +472,18 @@ export const createOAuthHandlers = (
     register: (request: OAuthRequest) => {
       return handleRegister(request, options);
     },
+
+    ...(onRevokeToken
+      ? {
+          revoke: (request: OAuthRequest) => {
+            return handleRevoke({
+              request,
+              onRevokeToken,
+              clientStore: options.clientStore,
+            });
+          },
+        }
+      : {}),
   };
 };
 

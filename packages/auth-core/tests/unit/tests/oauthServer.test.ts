@@ -136,6 +136,7 @@ describe('createOAuthHandlers — discovery metadata', () => {
       authorize: '/oauth/authorize',
       token: '/oauth/token',
       register: '/oauth/register',
+      revoke: '/revoke',
       jwks: '/.well-known/jwks.json',
     });
     const body = server.authorizationServerMetadata().body as {

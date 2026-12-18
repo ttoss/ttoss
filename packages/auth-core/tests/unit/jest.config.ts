@@ -6,7 +6,7 @@ export default jestUnitConfig({
   coverageThreshold: {
     global: {
       statements: 99.7,
-      branches: 99.2,
+      branches: 99.25,
       functions: 100,
       lines: 99.7,
     },

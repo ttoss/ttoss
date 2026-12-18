@@ -103,6 +103,7 @@ export {
   type OnAuthorizeResult,
   type OnRefreshTokenArgs,
   type OnRefreshTokenResult,
+  type OnRevokeTokenArgs,
   type RefreshTokenStore,
   type StoredAccessToken,
   type StoredAuthorizationCode,
@@ -150,6 +151,7 @@ export {
   type IssueRefreshTokenArgs,
   type RefreshRotation,
   type RefreshRotationOptions,
+  type RevokeRefreshTokenArgs,
 } from './refreshTokenRotation';
 export {
   type AsymmetricAlgorithm,
