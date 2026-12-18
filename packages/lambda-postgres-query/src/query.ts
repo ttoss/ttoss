@@ -15,11 +15,55 @@ export type QueryParams = {
   camelCaseKeys?: boolean;
 } & QueryConfig;
 
+/**
+ * The payload the Lambda runtime returns when the query function fails:
+ * `errorType` is the thrown error's name (`DatabaseError` for Postgres,
+ * `Sandbox.Timedout` or a runtime error for a failed invocation).
+ */
 export type LambdaError = {
-  errorType: 'Error';
+  errorType: string;
   errorMessage: string;
-  trace: string[];
+  trace?: string[];
+  code?: string;
+  errno?: string | number;
 };
+
+/**
+ * Thrown by `query` when the query Lambda returns an error. `name` and
+ * `errorType` carry the Lambda's `errorType`, so callers tell a Postgres
+ * error from a failed invocation without matching the message.
+ */
+export class LambdaPostgresQueryError extends Error {
+  errorType: string;
+
+  code?: string;
+
+  errno?: string | number;
+
+  trace?: string[];
+
+  constructor({ errorType, errorMessage, trace, code, errno }: LambdaError) {
+    const details = [
+      code !== undefined && `code: ${code}`,
+      errno !== undefined && `errno: ${errno}`,
+    ].filter(Boolean);
+
+    // A failed multi-address connect throws an AggregateError with an empty
+    // message; the thrown error must never reach error tracking blank.
+    const fallbackMessage =
+      [errorType, details.length ? `(${details.join(', ')})` : '']
+        .filter(Boolean)
+        .join(' ') || 'Lambda postgres query failed';
+
+    super(errorMessage || fallbackMessage);
+
+    this.name = errorType || 'LambdaPostgresQueryError';
+    this.errorType = errorType;
+    this.code = code;
+    this.errno = errno;
+    this.trace = trace;
+  }
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const query = async <Rows extends QueryResultRow = any>(
@@ -54,7 +98,7 @@ export const query = async <Rows extends QueryResultRow = any>(
     const result = JSON.parse(data) as QueryResult<Rows> | LambdaError;
 
     if ('errorType' in result) {
-      throw new Error(result.errorMessage);
+      throw new LambdaPostgresQueryError(result);
     }
 
     return {
