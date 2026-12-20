@@ -253,6 +253,16 @@ const CONDITIONS: (Condition | undefined)[] = [
       'iam:ResourceTag/team': 'red',
     },
   },
+  {
+    StringEquals: { 'iam:SystemTag/team': 'red' },
+    StringNotEquals: { 'iam:CallerContext/product': 'devanity' },
+  },
+  {
+    StringEquals: {
+      'tasks:Transition': 'close',
+      'iam:ResourceTag/team': 'red',
+    },
+  },
   Object.fromEntries([['NumericEquals', { 'iam:SystemTag/team': 'red' }]]),
   { StringEquals: { 'iam:ResourceTag/owner': '${iam:ActorId}' } },
   {

@@ -209,8 +209,8 @@ const createVariables = (variables: ReadonlySet<string>) => {
 
   /**
    * `document` with each `${variable}` of `values` replaced; a `null` or
-   * absent value leaves it unbound, so a Deny naming it applies and an Allow
-   * grants nothing.
+   * absent value leaves it unbound, so its clause holds in a Deny and fails
+   * in an Allow.
    */
   const bindVariables = (args: {
     document: PolicyDocument;
@@ -245,23 +245,21 @@ const evaluate = (args: {
   condition: Condition;
   context: Record<string, string>;
   effect: Effect;
-  /** Whether the check alone supplies `key`, so its absence decides the condition. */
+  /** Whether the check alone supplies `key`, so its absence decides its clause. */
   isSuppliedPerCheck: (key: string) => boolean;
 }): boolean => {
   const { condition, context } = args;
   const blocks: [string, Record<string, string> | undefined][] =
     Object.entries(condition);
-  // A per-check key the check does not carry fails closed under either effect.
-  const namesAbsentKey = blocks.some(([, block]) => {
-    return Object.keys(block ?? {}).some((key) => {
-      return args.isSuppliedPerCheck(key) && !Object.hasOwn(context, key);
-    });
-  });
-  if (namesAbsentKey) return unsuppliedKeyHolds({ effect: args.effect });
   return blocks.every(([op, block]) => {
     return Object.entries(block ?? {}).every(([key, expected]) => {
-      // An operator nothing knows, like an unbound variable, has no comparison.
-      if (!isConditionOperator(op) || hasUnboundVariable(expected)) {
+      // A per-check key the check does not carry, an operator nothing knows
+      // and an unbound variable have no comparison: the clause fails closed.
+      if (
+        (args.isSuppliedPerCheck(key) && !Object.hasOwn(context, key)) ||
+        !isConditionOperator(op) ||
+        hasUnboundVariable(expected)
+      ) {
         return unsuppliedKeyHolds({ effect: args.effect });
       }
       return compare({ op, actual: context[key], expected });

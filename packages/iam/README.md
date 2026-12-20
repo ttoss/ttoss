@@ -246,9 +246,25 @@ iam.decideOnChain({
 Validation accepts `iam:CallerContext/<key>` and still refuses any other
 `iam:` key. A family is PascalCase and never `ResourceType`, `ResourceTag`,
 `RequestTag` or `SystemTag`. Evaluation reads the key from `context`; absent,
-it makes an `Allow` grant nothing and a `Deny` apply, whatever the operator.
-`compileRowFilter` takes the same `context` and decides such a statement once
-for the request, never per row.
+its clause fails closed, whatever the operator: false in an `Allow`, true in a
+`Deny`. The statement's other clauses still decide, so a `Deny` exempting a
+caller context applies only where they hold:
+
+```ts
+{
+  effect: 'Deny',
+  action: ['tasks:UpdateTask'],
+  condition: {
+    StringEquals: { 'iam:SystemTag/product': 'devanity' },
+    StringNotEquals: { 'iam:CallerContext/product': 'devanity' },
+  },
+}
+// no caller context: denied on devanity's tasks, allowed on every other task
+```
+
+An action condition key the check does not carry is decided the same way.
+`compileRowFilter` takes the same `context` and decides such a clause once for
+the request, never per row.
 
 ### Resource names
 

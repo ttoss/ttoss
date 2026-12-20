@@ -143,6 +143,24 @@ describe('system tags and request-context families', () => {
         ).toBe(true);
       }
     );
+
+    test('absent, it decides only its own clause', () => {
+      const condition = {
+        StringEquals: { 'iam:ResourceTag/team': 'red' },
+        StringNotEquals: { [key]: 'devanity' },
+      };
+      const evaluate = (effect: 'Allow' | 'Deny', team: string): boolean => {
+        return withFamilies.evaluateCondition({
+          condition,
+          context: { 'iam:ResourceTag/team': team },
+          effect,
+        });
+      };
+      expect(evaluate('Deny', 'red')).toBe(true);
+      expect(evaluate('Deny', 'blue')).toBe(false);
+      expect(evaluate('Allow', 'red')).toBe(false);
+      expect(evaluate('Allow', 'blue')).toBe(false);
+    });
   });
 });
 
@@ -193,6 +211,30 @@ describe('evaluateCondition', () => {
         effect: 'Deny',
       })
     ).toBe(false);
+  });
+
+  test('an absent action key decides only its own clause', () => {
+    const condition = {
+      StringEquals: {
+        'tasks:Transition': 'close',
+        'iam:ResourceTag/team': 'blue',
+      },
+    };
+    expect(
+      conditions.evaluateCondition({ condition, context, effect: 'Deny' })
+    ).toBe(false);
+    expect(
+      conditions.evaluateCondition({
+        condition: {
+          StringEquals: {
+            'tasks:Transition': 'close',
+            'iam:ResourceTag/team': 'red',
+          },
+        },
+        context,
+        effect: 'Deny',
+      })
+    ).toBe(true);
   });
 
   test('an operator it does not know grants nothing and denies', () => {
