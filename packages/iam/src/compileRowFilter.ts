@@ -256,23 +256,11 @@ const conditionFilter = (args: {
   const { conditions, list } = args.context;
   const entries = entriesOf(condition);
   const { requestContext } = args.context;
-  // A list supplies no action key, and an absent request-context key is
-  // unsupplied: either decides the whole condition, as evaluation does.
-  if (
-    entries.some(({ key }) => {
-      return (
-        conditions.isActionConditionKey(key) ||
-        (conditions.isRequestContextKey(key) &&
-          !Object.hasOwn(requestContext, key))
-      );
-    })
-  ) {
-    return effect === 'Deny' ? ALL : NONE;
-  }
   const families = entries.map((entry) => {
     return tagFamilyOf({ conditions, key: entry.key });
   });
-  // Decided once per request: the same for every row.
+  // Decided once per request, the same for every row; a list supplies no
+  // action key, so a clause naming one is unsupplied, as in evaluation.
   const staticContext = {
     ...requestContext,
     [conditions.resourceTypeKey]: list.resourceType,

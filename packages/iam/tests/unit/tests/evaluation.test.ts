@@ -651,4 +651,60 @@ describe('request-context keys', () => {
     expect(decide('Deny')).toBe(false);
     expect(decide('Deny', {})).toBe(false);
   });
+
+  describe('absent beside a system-tag clause', () => {
+    const exempting: OwnedPolicy[] = [
+      { owner: TOP, document: allow(['*']) },
+      {
+        owner: TOP,
+        document: {
+          statement: [
+            {
+              effect: 'Deny',
+              action: ['*'],
+              condition: {
+                StringEquals: { 'iam:SystemTag/product': 'devanity' },
+                StringNotEquals: { 'iam:CallerContext/product': 'devanity' },
+              },
+            },
+          ],
+        },
+      },
+    ];
+    const on = (product?: string): ResourceChain => {
+      return chain(NAME, {
+        tagBags: [{}],
+        systemTagBags: [product ? { product } : {}],
+      });
+    };
+    const decideOn = (
+      target: ResourceChain,
+      context?: Record<string, string>
+    ): boolean => {
+      return withFamilies.decideOnChain({
+        policies: exempting,
+        chain: target,
+        action: 'x:Y',
+        context,
+      }).allowed;
+    };
+
+    test('a Deny whose other clause fails does not apply', () => {
+      expect(decideOn(on())).toBe(true);
+      expect(decideOn(on('experts'))).toBe(true);
+    });
+
+    test('a Deny whose other clause holds applies', () => {
+      expect(decideOn(on('devanity'))).toBe(false);
+      expect(
+        decideOn(on('devanity'), { 'iam:CallerContext/product': 'other' })
+      ).toBe(false);
+    });
+
+    test('the context it names exempts', () => {
+      expect(
+        decideOn(on('devanity'), { 'iam:CallerContext/product': 'devanity' })
+      ).toBe(true);
+    });
+  });
 });
