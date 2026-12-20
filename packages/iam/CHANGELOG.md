@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.7.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fiam%400.6.0...%40ttoss%2Fiam%400.7.0) (2026-12-20)
+
+### Features
+
+- **iam:** an absent per-check key decides only its own clause ([#1517](https://github.com/ttoss/ttoss/issues/1517)) ([a0eee3e](https://github.com/ttoss/ttoss/commit/a0eee3edce7314108f5a432430412cee6ed99b83))
+
 # [0.6.0](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fiam%400.5.0...%40ttoss%2Fiam%400.6.0) (2026-12-17)
 
 ### Features
