@@ -1,6 +1,6 @@
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { mockClient } from 'aws-sdk-client-mock';
-import { query } from 'src/query';
+import { LambdaPostgresQueryError, query } from 'src/query';
 
 const lambdaMock = mockClient(LambdaClient);
 
@@ -185,4 +185,83 @@ test('should use LAMBDA_POSTGRES_QUERY_FUNCTION when functionName is not provide
       process.env.LAMBDA_POSTGRES_QUERY_FUNCTION = previousValue;
     }
   }
+});
+
+const resolveLambdaError = (payload: Record<string, unknown>) => {
+  lambdaMock.on(InvokeCommand).resolves({
+    FunctionError: 'Unhandled',
+    Payload: new TextEncoder().encode(
+      JSON.stringify(payload)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ) as any,
+  });
+};
+
+test('should keep the Lambda errorType and pg code on the thrown error', async () => {
+  resolveLambdaError({
+    errorType: 'DatabaseError',
+    errorMessage: 'relation "table" does not exist',
+    code: '42P01',
+    trace: ['trace'],
+  });
+
+  const error = await query('SELECT * FROM table').catch((error_) => {
+    return error_;
+  });
+
+  expect(error).toBeInstanceOf(LambdaPostgresQueryError);
+  expect(error).toMatchObject({
+    name: 'DatabaseError',
+    errorType: 'DatabaseError',
+    message: 'relation "table" does not exist',
+    code: '42P01',
+    trace: ['trace'],
+  });
+});
+
+test('should tell a failed invocation from a Postgres error by errorType', async () => {
+  resolveLambdaError({
+    errorType: 'Sandbox.Timedout',
+    errorMessage: 'Task timed out after 30.00 seconds',
+  });
+
+  await expect(query('SELECT * FROM table')).rejects.toMatchObject({
+    name: 'Sandbox.Timedout',
+    errorType: 'Sandbox.Timedout',
+    message: 'Task timed out after 30.00 seconds',
+  });
+});
+
+test('should never throw a blank error when errorMessage is empty', async () => {
+  resolveLambdaError({ errorType: 'AggregateError', errorMessage: '' });
+
+  await expect(query('SELECT * FROM table')).rejects.toMatchObject({
+    name: 'AggregateError',
+    errorType: 'AggregateError',
+    message: 'AggregateError',
+  });
+});
+
+test('should add code and errno to the fallback message', async () => {
+  resolveLambdaError({
+    errorType: 'Error',
+    errorMessage: '',
+    code: 'ECONNREFUSED',
+    errno: -111,
+  });
+
+  await expect(query('SELECT * FROM table')).rejects.toMatchObject({
+    message: 'Error (code: ECONNREFUSED, errno: -111)',
+    code: 'ECONNREFUSED',
+    errno: -111,
+  });
+});
+
+test('should name the error when the payload has neither errorType nor errorMessage', async () => {
+  resolveLambdaError({ errorType: '', errorMessage: '' });
+
+  await expect(query('SELECT * FROM table')).rejects.toMatchObject({
+    name: 'LambdaPostgresQueryError',
+    message: 'Lambda postgres query failed',
+  });
 });
