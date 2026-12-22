@@ -551,3 +551,43 @@ describe('connection count from the AppSync selection set', () => {
     expect(infos[0].returnType.toString()).toEqual('AuthorConnection');
   });
 });
+
+/**
+ * AppSync invokes the Lambda once per field, and each middleware rebuilds the
+ * whole schema: building it per invocation costs every field of every request.
+ */
+test('should build the schema once for every invocation of a handler', async () => {
+  const buildSchemaSpy = jest.spyOn(schemaComposer, 'buildSchema');
+
+  const createContext = jest.fn(async () => {
+    return {};
+  });
+
+  const middleware = jest.fn((resolve, source, args, context, info) => {
+    return resolve(source, args, context, info);
+  });
+
+  const handler = createAppSyncResolverHandler({
+    schemaComposer,
+    middlewares: [middleware],
+    createContext,
+  });
+
+  const event = {
+    info: { parentTypeName: 'Query', fieldName: 'authors' },
+    arguments: {},
+    source: {},
+  } as any;
+
+  await handler(event, {} as any, jest.fn());
+  await handler(event, {} as any, jest.fn());
+  await handler(event, {} as any, jest.fn());
+
+  expect(buildSchemaSpy).toHaveBeenCalledTimes(1);
+
+  // What belongs to one request still runs on each.
+  expect(createContext).toHaveBeenCalledTimes(3);
+  expect(middleware).toHaveBeenCalledTimes(3);
+
+  buildSchemaSpy.mockRestore();
+});

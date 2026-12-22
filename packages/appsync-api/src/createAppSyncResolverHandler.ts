@@ -59,6 +59,10 @@ export type CreateContext = (
  * preserves `error.name` (-> `errorType`) and `error.message`; custom
  * properties like `GraphQLError.extensions` do not survive. See the "Error
  * Handling" section in the package README for the workaround.
+ *
+ * The schema is built once, when this function is called: register every type
+ * and resolver on `schemaComposer` before calling it, and call it at module
+ * scope, not inside the Lambda handler.
  */
 export const createAppSyncResolverHandler = ({
   createContext,
@@ -66,6 +70,14 @@ export const createAppSyncResolverHandler = ({
 }: BuildSchemaInput & {
   createContext?: CreateContext;
 }): AppSyncResolverHandler<any, any, any> => {
+  /**
+   * Built once per container, never per invocation: every middleware rebuilds
+   * the whole schema (`applyMiddleware`), and AppSync invokes the Lambda once
+   * per field. Here, and not on the first invocation, because Lambda's init
+   * phase has more CPU than a small function's invocations.
+   */
+  const schema = buildSchema(buildSchemaInput);
+
   return async (event, appSyncHandlerContext) => {
     /**
      * https://docs.aws.amazon.com/appsync/latest/devguide/resolver-context-reference-js.html
@@ -83,8 +95,6 @@ export const createAppSyncResolverHandler = ({
     const context = createContext
       ? { ...baseContext, ...(await createContext(baseContext)) }
       : baseContext;
-
-    const schema = buildSchema(buildSchemaInput);
 
     const parentType = schema.getType(parentTypeName) as GraphQLObjectType;
 
