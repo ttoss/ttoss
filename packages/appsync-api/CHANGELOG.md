@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 0.38.0 (2026-12-22)
+
+- fix(auth-core)!: redeem an authorization code once under concurrent token requests (#1506) ([0e83a7a](https://github.com/ttoss/ttoss/commit/0e83a7ae5eb866ede0ca7f2208068b70558b9e36)), closes [#1506](https://github.com/ttoss/ttoss/issues/1506)
+
+### Performance Improvements
+
+- **appsync-api:** build the schema once per handler, not per invocation ([#1518](https://github.com/ttoss/ttoss/issues/1518)) ([e5f3464](https://github.com/ttoss/ttoss/commit/e5f3464e01f273d33d5aac5b9e8b9bdf2a691321))
+
+### BREAKING CHANGES
+
+- custom AuthCodeStore implementations must replace get
+  and delete with consume(code), which atomically removes the code and
+  returns it, or undefined if it is unknown or already redeemed.
+
 # 0.37.0 (2026-12-09)
 
 ### Features
