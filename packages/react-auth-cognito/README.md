@@ -56,9 +56,9 @@ function App() {
 }
 ```
 
-`AuthProvider` signs out a stored session that Cognito rejects (`NotAuthorizedException` or `UserNotFoundException` while loading the user), so a revoked token, or one missing a scope `GetUser` needs, cannot leave the app looking signed out while Amplify refuses new sign-ins. Other failures, such as a network error, keep the session.
+`AuthProvider` signs out a stored session that Cognito rejects (`NotAuthorizedException` or `UserNotFoundException` while loading the user), so a revoked token, or one missing a scope `GetUser` needs, cannot leave the app looking signed out while Amplify refuses new sign-ins. Other failures keep the session. A transient one (`NetworkError`, `TooManyRequestsException` or `ThrottlingException`) is retried up to three times, after 0.5 s, 1 s and 2 s, before the user reads as signed out, so a brief connectivity blip does not send a signed-in user to the sign-in screen.
 
-A failed session load still renders the user as signed out, so pass `onError` to report it — otherwise it is invisible. A visitor who is simply not signed in is not a failure and does not call it:
+A failed session load still renders the user as signed out, so pass `onError` to report it — otherwise it is invisible. A visitor who is simply not signed in is not a failure and does not call it, and a transient error a retry recovers from does not call it either:
 
 ```tsx
 <AuthProvider onError={(error) => captureException(error)}>
