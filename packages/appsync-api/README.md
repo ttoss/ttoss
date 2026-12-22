@@ -49,6 +49,8 @@ import { schemaComposer } from './schemaComposer';
 export const handler = createAppSyncResolverHandler({ schemaComposer });
 ```
 
+Call it at module scope, after every type and resolver is registered on `schemaComposer`: the schema, middlewares included, is built once when the handler is created and reused by every invocation. AppSync invokes the Lambda once per field, so building it per invocation would add that cost to each field of a request.
+
 4. Add `graphql` to the `lambdaExternals` array on `carlin.yml`:
 
 ```yml
