@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.1.1](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fmetadata-postgresdb%400.1.0...%40ttoss%2Fmetadata-postgresdb%400.1.1) (2026-12-23)
+
+**Note:** Version bump only for package @ttoss/metadata-postgresdb
+
 # 0.1.0 (2026-12-23)
 
 ### Features

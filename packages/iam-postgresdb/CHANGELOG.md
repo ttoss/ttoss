@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.3.3](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fiam-postgresdb%400.3.2...%40ttoss%2Fiam-postgresdb%400.3.3) (2026-12-23)
+
+### Bug Fixes
+
+- **iam-postgresdb:** read a tag key holding `$` as it is written ([#1520](https://github.com/ttoss/ttoss/issues/1520)) ([9d4c189](https://github.com/ttoss/ttoss/commit/9d4c189b8f5f93e00d76bb1b16582be38a4a0672))
+
 ## [0.3.2](https://github.com/ttoss/ttoss/compare/%40ttoss%2Fiam-postgresdb%400.3.1...%40ttoss%2Fiam-postgresdb%400.3.2) (2026-12-20)
 
 **Note:** Version bump only for package @ttoss/iam-postgresdb
