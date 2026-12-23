@@ -1,6 +1,6 @@
 {
   "name": "@ttoss/metadata",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Caller-owned metadata: validation, a structured filter grammar and in-memory matching",
   "keywords": [
     "filter",
