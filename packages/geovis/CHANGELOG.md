@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 0.36.0 (2026-12-23)
+
+### Features
+
+- **geovis:** filter a layer with the @ttoss/metadata grammar ([#1521](https://github.com/ttoss/ttoss/issues/1521)) ([fc910d4](https://github.com/ttoss/ttoss/commit/fc910d4c269b169dd0d9ae0c834684b9cf7cc614))
+
 ## 0.35.3 (2026-12-04)
 
 **Note:** Version bump only for package @ttoss/geovis

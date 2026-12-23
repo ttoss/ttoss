@@ -1,6 +1,6 @@
 {
   "name": "@ttoss/geovis",
-  "version": "0.35.3",
+  "version": "0.36.0",
   "description": "Geovisualization components for React applications.",
   "keywords": [
     "Geovis",
