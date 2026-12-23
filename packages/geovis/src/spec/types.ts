@@ -618,7 +618,7 @@ export interface VisualizationLayer {
    * path `propertyName` uses above, not the `mapData`-joined feature-state
    * value. Gated by `CapabilitySet.dataFeatures.filter` per source type.
    */
-  filter?: LayerFilter;
+  filter?: LayerFilter | LayerWhereFilter;
   /**
    * Opt-in animated transition applied when this layer's source `data` changes
    * between two specs. Only honoured for `point` (circle) layers backed by a
@@ -672,6 +672,24 @@ export interface LayerFilter {
   property: string;
   operator: LayerFilterOperator;
   value: string | number | Array<string | number>;
+}
+
+/**
+ * Filter on any number of feature properties, in the `@ttoss/metadata`
+ * grammar: `where` maps a property to a value or to operators (`eq`, `neq`,
+ * `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, `prefix`, `exists`), all of which
+ * must hold, and `$and`, `$or` and `$not` combine filters. A feature without
+ * the property passes only `exists: false` and the negations.
+ *
+ * @example
+ * ```ts
+ * const filter: LayerWhereFilter = {
+ *   where: { year: { gte: 2020, lt: 2025 }, $or: [{ uf: 'SP' }, { capital: true }] },
+ * };
+ * ```
+ */
+export interface LayerWhereFilter {
+  where: Record<string, unknown>;
 }
 
 /**

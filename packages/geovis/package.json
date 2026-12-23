@@ -37,10 +37,12 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "@ttoss/metadata": "workspace:^",
     "ajv": "^8.20.0"
   },
   "devDependencies": {
     "@emotion/react": "^11.14.0",
+    "@maplibre/maplibre-gl-style-spec": "^26.4.4",
     "@ttoss/config": "workspace:^",
     "@ttoss/i18n-cli": "workspace:^",
     "@ttoss/react-i18n": "workspace:^",

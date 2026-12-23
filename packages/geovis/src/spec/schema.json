@@ -475,48 +475,63 @@
               },
               "filter": {
                 "type": "object",
-                "additionalProperties": false,
-                "required": ["property", "operator", "value"],
-                "properties": {
-                  "property": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "operator": {
-                    "type": "string",
-                    "enum": [
-                      "eq",
-                      "neq",
-                      "gt",
-                      "gte",
-                      "lt",
-                      "lte",
-                      "in",
-                      "not-in"
-                    ]
-                  },
-                  "value": {
-                    "oneOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "array",
-                        "items": {
-                          "oneOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "number"
-                            }
-                          ]
+                "if": {
+                  "required": ["where"]
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "where": {
+                      "type": "object",
+                      "description": "Feature property filter in the @ttoss/metadata grammar: property to value or operators, plus $and, $or and $not."
+                    }
+                  }
+                },
+                "else": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["property", "operator", "value"],
+                  "properties": {
+                    "property": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "operator": {
+                      "type": "string",
+                      "enum": [
+                        "eq",
+                        "neq",
+                        "gt",
+                        "gte",
+                        "lt",
+                        "lte",
+                        "in",
+                        "not-in"
+                      ]
+                    },
+                    "value": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          }
                         }
-                      }
-                    ]
+                      ]
+                    }
                   }
                 }
               },

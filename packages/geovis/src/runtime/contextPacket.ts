@@ -3,6 +3,7 @@ import type {
   DataSource,
   GeoVisGeometryType,
   LayerFilter,
+  LayerWhereFilter,
   LegendSpec,
   MapType,
   VisualizationSpec,
@@ -27,7 +28,7 @@ export interface ContextPacketLayer {
   /** The bound `MapData` entry's own `dimension`, when declared. */
   dimension?: 'color' | 'size';
   /** The layer's current filter predicate, if any — matches `set-filter`'s `filter`. */
-  filter?: LayerFilter;
+  filter?: LayerFilter | LayerWhereFilter;
 }
 
 export interface ContextPacketLegend {
