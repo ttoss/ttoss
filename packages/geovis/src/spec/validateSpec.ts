@@ -20,6 +20,7 @@ import {
 } from './validateSpec.checks';
 import { validateLayerControlIds } from './validateSpec.controlChecks';
 import { validateExtrusionData } from './validateSpec.extrusionChecks';
+import { validateLayerFilters } from './validateSpec.filterChecks';
 import { validateHeatmaps } from './validateSpec.heatmapChecks';
 import { validateLegendRefs } from './validateSpec.legendChecks';
 import { validatePaintKeys } from './validateSpec.paintChecks';
@@ -70,6 +71,7 @@ export const validateSpec = (
     ...validateLegendRefs(spec),
     ...validateExtrusionData(spec),
     ...validateHeatmaps(spec),
+    ...validateLayerFilters(spec),
     ...validateLayerControlIds(spec),
     ...(capabilities ? validateEngineCapability(spec, capabilities) : []),
     ...(capabilities ? validateSourceCapabilities(spec, capabilities) : []),

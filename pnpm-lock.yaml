@@ -1325,6 +1325,9 @@ importers:
 
   packages/geovis:
     dependencies:
+      '@ttoss/metadata':
+        specifier: workspace:^
+        version: link:../metadata
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -1335,6 +1338,9 @@ importers:
       '@emotion/react':
         specifier: ^11.14.0
         version: 11.14.0(@types/react@19.3.0)(react@19.3.0)
+      '@maplibre/maplibre-gl-style-spec':
+        specifier: ^26.4.4
+        version: 26.4.4
       '@ttoss/config':
         specifier: workspace:^
         version: link:../config

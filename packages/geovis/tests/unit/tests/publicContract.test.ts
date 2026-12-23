@@ -9,6 +9,7 @@ import type {
   LabelFormatSpec,
   LayerControl,
   LayerFilter,
+  LayerWhereFilter,
   LegendSpec,
   NormalizationSpec,
   RepairOption,
@@ -121,6 +122,16 @@ test('SetMapDataAction is part of the public contract', () => {
     rationale: 'AI switched to the 2020 census dataset',
   };
   expect(action.type).toBe('set-map-data');
+});
+
+test('LayerWhereFilter is part of the public contract', () => {
+  const filter: LayerWhereFilter = { where: { year: { gte: 2020 } } };
+  const action: GeoVisAction = {
+    type: 'set-filter',
+    layerId: 'lyr-1',
+    filter,
+  };
+  expect(action.filter).toEqual(filter);
 });
 
 test('SetFilterAction and LayerFilter are part of the public contract', () => {

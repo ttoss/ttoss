@@ -1,5 +1,9 @@
 import type { GeoVisResult } from '../spec/result';
-import type { LayerFilter, ViewAnimation } from '../spec/types';
+import type {
+  LayerFilter,
+  LayerWhereFilter,
+  ViewAnimation,
+} from '../spec/types';
 
 /**
  * Closed, typed vocabulary of semantic operations `GeoVisRuntime.dispatch()`
@@ -77,7 +81,7 @@ export interface SetFilterAction {
   /** Id of the layer to filter — must match `spec.layers[].id`. */
   layerId: string;
   /** The predicate to apply, or `null` to clear the layer's current filter. */
-  filter: LayerFilter | null;
+  filter: LayerFilter | LayerWhereFilter | null;
   /** Optional free-text reason, preserved on the action log entry for audit. */
   rationale?: string;
 }

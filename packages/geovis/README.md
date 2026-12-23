@@ -212,7 +212,7 @@ Each entry in `spec.layers` describes one rendered layer.
 | `sizeBy`         | `SizeBy`                                                                                                                 |          | Proportional symbol configuration. Maps a numeric `mapData` property to `circle-radius`. See [Proportional Symbols](#proportional-symbols-sizeby).                                                                                                                                                                                                           |
 | `extrusion`      | `PolygonExtrusion`                                                                                                       |          | Renders a polygon layer in 3D, each feature extruded by the value that colours it. See [3D Extrusion](#3d-extrusion-extrusion).                                                                                                                                                                                                                              |
 | `hoverTooltip`   | `HoverTooltipConfig`                                                                                                     |          | Spec-driven hover tooltip. When present, `<GeoVisProvider>` renders a `<GeoVisHoverTooltip>` automatically for features on this layer — no component needed in the tree. Mirrors `GeoVisHoverTooltipProps`. See [Spec-driven hover tooltip](#spec-driven-hover-tooltip).                                                                                     |
-| `filter`         | `LayerFilter`                                                                                                            |          | Declarative predicate (`{ property, operator, value }`) that hides non-matching features, compiled to the engine's native filter. Reads `feature.properties[property]`, gated by `CapabilitySet.dataFeatures.filter`. See [AI Action Surface](#ai-action-surface-dispatch).                                                                                  |
+| `filter`         | `LayerFilter \| LayerWhereFilter`                                                                                        |          | Declarative predicate (`{ property, operator, value }`, or `{ where }` for several conditions) that hides non-matching features, compiled to the engine's native filter. Reads `feature.properties[property]`, gated by `CapabilitySet.dataFeatures.filter`. See [AI Action Surface](#ai-action-surface-dispatch).                                           |
 
 ### Paint properties
 
@@ -391,9 +391,8 @@ there is no `mapData` join to supply it.
 Two limits are worth knowing before designing around this. Colour cannot be
 driven by a tile attribute: `colorBy` and the legend pipeline read
 feature-state, which is `geojson`-only, so colour bands have to be one layer
-per band with a static colour. And a `LayerFilter` holds a single predicate, so
-a closed range (`100 <= count < 1000`) is not expressible — stack layers with
-one-sided `gte` filters and let the topmost match win.
+per band with a static colour. Give each band
+its closed range with a `where` filter: `{ where: { count: { gte: 100, lt: 1000 } } }`.
 
 Tile URL templates must be absolute. MapLibre resolves them inside a Web
 Worker, where a root-relative path has no base and fails silently, leaving the
@@ -1751,6 +1750,23 @@ runtime.dispatch({
 ```
 
 `LayerFilter` supports `eq` / `neq` / `gt` / `gte` / `lt` / `lte` (scalar `value`) and `in` / `not-in` (array `value`). Filtering is gated by `CapabilitySet.dataFeatures.filter` per source type — declared `['geojson']` on the MapLibre adapter today; a layer whose source type isn't declared is rejected with `unsupported-data-feature`, the same way an unsupported source or layer geometry is.
+
+For more than one condition, use a `LayerWhereFilter`: `{ where }`, in the grammar of [`@ttoss/metadata`](https://github.com/ttoss/ttoss/tree/main/packages/metadata), the same one an API filtering `metadata` with that package takes:
+
+```ts
+runtime.dispatch({
+  type: 'set-filter',
+  layerId: 'cities',
+  filter: {
+    where: {
+      year: { gte: 2020, lt: 2025 },
+      $or: [{ uf: { in: ['SP', 'RJ'] } }, { capital: true }],
+    },
+  },
+});
+```
+
+Properties and operators beside each other must all hold; `$and`, `$or` and `$not` combine filters. The operators are `eq`, `neq`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, `prefix` and `exists`. A feature without the property passes only `exists: false` and the negations, and a value of another type never matches. A `where` the grammar refuses is `invalid-schema`. Text ranges order by UTF-16 unit, as MapLibre does, which differs from the grammar's code points only between characters outside the Basic Multilingual Plane, such as emoji, and those from `U+E000` to `U+FFFF`.
 
 `set-view-preset` moves the camera to a named position declared in `spec.viewPresets` — bounded to positions the application actually curated, instead of raw coordinates an AI would otherwise have to invent:
 
