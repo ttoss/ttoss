@@ -40,6 +40,7 @@ const BAGS: (Record<string, string> | null)[] = [
   { team: 'r_d' },
   { team: '50%' },
   { team: 'back\\slash' },
+  { $cost: 'red' },
   {},
   null,
 ];
@@ -237,6 +238,15 @@ const LEAVES: { title: string; filter: RowFilter }[] = [
             } as RowFilter,
           };
         }),
+        {
+          title: `${source} $cost like r*`,
+          filter: {
+            kind: 'tagLike',
+            source,
+            key: '$cost',
+            pattern: 'r*',
+          } as RowFilter,
+        },
         {
           title: `${source} missing like *`,
           filter: {
