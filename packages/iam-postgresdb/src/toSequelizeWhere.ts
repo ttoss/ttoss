@@ -154,7 +154,8 @@ const renderLeaf = (args: {
       Sequelize.fn(
         'jsonb_extract_path_text',
         Sequelize.cast(columnExpression(spec), 'jsonb'),
-        filter.key
+        // A cast, because `Sequelize.fn` doubles each `$` of a bare string.
+        Sequelize.cast(filter.key, 'text')
       ),
       ''
     ),

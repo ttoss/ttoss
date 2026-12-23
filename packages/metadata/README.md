@@ -61,6 +61,8 @@ nest, and sit beside fields:
 
 - Fields are the bag's top-level keys; `a.b` is a key holding a dot, not a path.
 - A list or an object in the bag answers only to `exists`, and to negations.
+- Keys written in another order read as the same filter, so its JSON can
+  fingerprint a page cursor.
 - Text orders by code point, so ISO 8601 dates in one format order by time.
 - `$and`, `$or` and `$not` cannot be filtered as field names; any other key can.
 
@@ -81,14 +83,17 @@ in its own language and error format:
 | `too_deep`            | The bag or the filter passes `maxDepth`                 |
 | `too_many_conditions` | The filter passes `maxConditions`                       |
 
+`name` is the request field a filter's refusals speak of, for a product that asks
+the same question of another bag: `data filter 'size': exists takes true or false`.
+
 ## API
 
-| Export                                        | Returns                                                           |
-| --------------------------------------------- | ----------------------------------------------------------------- |
-| `readMetadata(value, limits?)`                | The bag. Limits: `maxBytes` (65536), `maxDepth` (16)              |
-| `readMetadataFilter(value, limits?)`          | A `MetadataFilter`. Limits: `maxDepth` (8), `maxConditions` (256) |
-| `parseMetadataFilter(text, limits?)`          | The same, from the JSON text of a query parameter                 |
-| `matchesMetadataFilter({ filter, metadata })` | Whether the bag passes                                            |
+| Export                                        | Returns                                                                                 |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `readMetadata(value, limits?)`                | The bag. Limits: `maxBytes` (65536), `maxDepth` (16)                                    |
+| `readMetadataFilter(value, options?)`         | A `MetadataFilter`. Options: `name` (`metadata`), `maxDepth` (8), `maxConditions` (256) |
+| `parseMetadataFilter(text, options?)`         | The same, from the JSON text of a query parameter                                       |
+| `matchesMetadataFilter({ filter, metadata })` | Whether the bag passes                                                                  |
 
 `MetadataFilter` is the tree a new backend compiles: `and`, `or`, `not`, `eq`,
 `in`, `range`, `prefix` and `exists` nodes. `neq` and `not_in` read as a `not`.

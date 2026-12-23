@@ -2,26 +2,43 @@ import { MetadataError, type MetadataErrorCode } from './error';
 import type { MetadataFilter, RangeOperator } from './filter';
 import { isPlainObject, isScalar, isStorableText, type Scalar } from './json';
 
-export type MetadataFilterLimits = {
+export type MetadataFilterOptions = {
+  /** The request field carrying the filter, named in refusals. Default `metadata`. */
+  name?: string;
   /** Nested `$and`, `$or` and `$not`. Default 8. */
   maxDepth?: number;
   /** Field tests in the whole filter, each value of a list counted. Default 256. */
   maxConditions?: number;
 };
 
+/** Refuses with the reason alone; `named` says which filter it is about. */
 const refuse = (
   code: MetadataErrorCode,
   message: string,
   field?: string
 ): never => {
-  throw new MetadataError({
-    code,
-    message:
-      field === undefined
-        ? `metadata filter: ${message}`
-        : `metadata filter '${field}': ${message}`,
-    field,
-  });
+  throw new MetadataError({ code, message, field });
+};
+
+const named = <T>(name: string, read: () => T): T => {
+  try {
+    return read();
+  } catch (error) {
+    if (!(error instanceof MetadataError)) throw error;
+    const { code, field, message } = error;
+    const subject =
+      field === undefined ? `${name} filter` : `${name} filter '${field}'`;
+    throw new MetadataError({ code, message: `${subject}: ${message}`, field });
+  }
+};
+
+/** In key order, so one filter reads as one tree however its keys are written. */
+const entriesOf = (value: Record<string, unknown>): [string, unknown][] => {
+  return Object.keys(value)
+    .sort()
+    .map((key) => {
+      return [key, value[key]];
+    });
 };
 
 type OperatorReader = (args: {
@@ -108,7 +125,7 @@ const readField = (field: string, value: unknown): MetadataFilter => {
     return refuse('invalid_value', 'the field name cannot be stored', field);
   }
   if (!isPlainObject(value)) return eq({ field, operand: value });
-  const operators = Object.entries(value);
+  const operators = entriesOf(value);
   if (operators.length === 0) {
     return refuse('empty_filter', 'names no operator', field);
   }
@@ -136,17 +153,10 @@ const countConditions = (filter: MetadataFilter): number => {
   return filter.kind === 'in' ? filter.values.length : 1;
 };
 
-/**
- * Reads a filter as a request carries it: an object of fields, all of which
- * must hold, and of the combinators `$and`, `$or` and `$not`. `undefined` when
- * the request carries none.
- *
- * @throws {MetadataError}
- */
-export const readMetadataFilter = (
+const readRoot = (
   value: unknown,
-  { maxDepth = 8, maxConditions = 256 }: MetadataFilterLimits = {}
-): MetadataFilter | undefined => {
+  { maxDepth, maxConditions }: { maxDepth: number; maxConditions: number }
+): MetadataFilter => {
   const readGroup = (group: unknown, depth: number): MetadataFilter => {
     if (!isPlainObject(group)) {
       return refuse('not_an_object', 'must be an object of field filters');
@@ -154,7 +164,7 @@ export const readMetadataFilter = (
     if (depth > maxDepth) {
       return refuse('too_deep', `nests deeper than ${maxDepth} levels`);
     }
-    const entries = Object.entries(group);
+    const entries = entriesOf(group);
     // A nested empty group would silently pass, or under `$not` refuse, every row.
     if (entries.length === 0 && depth > 0) {
       return refuse('empty_filter', 'a nested filter names no field');
@@ -181,7 +191,6 @@ export const readMetadataFilter = (
     );
   };
 
-  if (value === undefined || value === null) return undefined;
   const filter = readGroup(value, 0);
   if (countConditions(filter) > maxConditions) {
     return refuse(
@@ -193,6 +202,27 @@ export const readMetadataFilter = (
 };
 
 /**
+ * Reads a filter as a request carries it: an object of fields, all of which
+ * must hold, and of the combinators `$and`, `$or` and `$not`. `undefined` when
+ * the request carries none.
+ *
+ * @throws {MetadataError}
+ */
+export const readMetadataFilter = (
+  value: unknown,
+  {
+    name = 'metadata',
+    maxDepth = 8,
+    maxConditions = 256,
+  }: MetadataFilterOptions = {}
+): MetadataFilter | undefined => {
+  if (value === undefined || value === null) return undefined;
+  return named(name, () => {
+    return readRoot(value, { maxDepth, maxConditions });
+  });
+};
+
+/**
  * Reads the filter from a query parameter, where it travels as JSON text: a
  * `key:value` spelling cannot say whether `3` is a number or a string.
  *
@@ -200,14 +230,15 @@ export const readMetadataFilter = (
  */
 export const parseMetadataFilter = (
   text: string | undefined,
-  limits?: MetadataFilterLimits
+  options: MetadataFilterOptions = {}
 ): MetadataFilter | undefined => {
   if (text === undefined) return undefined;
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return refuse('invalid_json', 'must be a JSON object');
-  }
-  return readMetadataFilter(value, limits);
+  const value = named(options.name ?? 'metadata', (): unknown => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return refuse('invalid_json', 'must be a JSON object');
+    }
+  });
+  return readMetadataFilter(value, options);
 };

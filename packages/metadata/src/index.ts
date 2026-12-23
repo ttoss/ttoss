@@ -13,7 +13,7 @@ export {
   readMetadata,
 } from './readMetadata';
 export {
-  type MetadataFilterLimits,
+  type MetadataFilterOptions,
   parseMetadataFilter,
   readMetadataFilter,
 } from './readMetadataFilter';

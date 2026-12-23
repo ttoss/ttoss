@@ -1,11 +1,11 @@
 import {
   MetadataError,
-  type MetadataFilterLimits,
+  type MetadataFilterOptions,
   parseMetadataFilter,
   readMetadataFilter,
 } from 'src/index';
 
-const refusal = (value: unknown, limits?: MetadataFilterLimits) => {
+const refusal = (value: unknown, limits?: MetadataFilterOptions) => {
   try {
     readMetadataFilter(value, limits);
   } catch (error) {
@@ -67,7 +67,7 @@ test('combinators nest and sit beside fields', () => {
   ).toEqual({
     kind: 'and',
     filters: [
-      { kind: 'eq', field: 'a', value: 1 },
+      { kind: 'and', filters: [{ kind: 'eq', field: 'd', value: 4 }] },
       {
         kind: 'or',
         filters: [
@@ -75,7 +75,7 @@ test('combinators nest and sit beside fields', () => {
           { kind: 'not', filter: { kind: 'eq', field: 'c', value: 3 } },
         ],
       },
-      { kind: 'and', filters: [{ kind: 'eq', field: 'd', value: 4 }] },
+      { kind: 'eq', field: 'a', value: 1 },
     ],
   });
 });
@@ -143,4 +143,36 @@ test('parses the filter from JSON text', () => {
   expect(() => {
     return parseMetadataFilter('{a:3}');
   }).toThrow(expect.objectContaining({ code: 'invalid_json' }));
+});
+
+test('a refusal names the request field and the filtered field', () => {
+  expect(() => {
+    return readMetadataFilter({ size: { exists: 'yes' } }, { name: 'data' });
+  }).toThrow("data filter 'size': exists takes true or false");
+  expect(() => {
+    return readMetadataFilter([]);
+  }).toThrow('metadata filter: must be an object of field filters');
+  expect(() => {
+    return parseMetadataFilter('{', { name: 'data' });
+  }).toThrow('data filter: must be a JSON object');
+});
+
+test('only a refusal is reworded', () => {
+  const hostile = new Proxy(
+    {},
+    {
+      ownKeys: () => {
+        throw new TypeError('hostile');
+      },
+    }
+  );
+  expect(() => {
+    return readMetadataFilter(hostile);
+  }).toThrow(TypeError);
+});
+
+test('the order keys are written in does not change what is read', () => {
+  expect(readMetadataFilter({ b: 1, a: { lt: 9, gte: 1 } })).toEqual(
+    readMetadataFilter({ a: { gte: 1, lt: 9 }, b: 1 })
+  );
 });
