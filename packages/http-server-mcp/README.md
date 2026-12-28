@@ -105,7 +105,7 @@ mcpServer.registerTool(
   { description: 'Currency rates', inputSchema: {} },
   async () => {
     // Full URL — works entirely outside any context
-    const rates = await apiCall('GET', 'https://api.exchangerate.host/latest');
+    const rates = await apiCall('GET', 'https://allratestoday.com/api/compat/exchangerate-host/latest');
     return { content: [{ type: 'text', text: JSON.stringify(rates) }] };
   }
 );
