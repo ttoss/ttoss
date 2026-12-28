@@ -6,10 +6,10 @@ const config = jestUnitConfig({
   transformIgnorePatterns: ['node_modules/(?!rehype-raw)/'],
   coverageThreshold: {
     global: {
-      statements: 96.8,
-      branches: 81.75,
-      lines: 96.8,
-      functions: 91.6,
+      statements: 97.3,
+      branches: 83.3,
+      lines: 97.3,
+      functions: 92.8,
     },
   },
 });
