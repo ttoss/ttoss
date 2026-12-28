@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 0.17.6 (2026-12-28)
+
+### Bug Fixes
+
+- **layouts:** know a desktop screen in the first render ([#1522](https://github.com/ttoss/ttoss/issues/1522)) ([89829ee](https://github.com/ttoss/ttoss/commit/89829ee1576373c23e2b08e637bf8d76c5b14a20))
+
 ## 0.17.5 (2026-12-04)
 
 **Note:** Version bump only for package @ttoss/layouts
