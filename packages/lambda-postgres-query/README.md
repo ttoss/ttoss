@@ -354,6 +354,30 @@ Accepts either a SQL string or an options object extending [`QueryConfig`](https
 
 A [`QueryResult`](https://node-postgres.com/apis/result) object with transformed rows.
 
+#### Errors
+
+When the query Lambda fails, `query` throws a `LambdaPostgresQueryError` that keeps what the Lambda returned:
+
+- `name` and `errorType`: the Lambda's `errorType`. `DatabaseError` is an error from Postgres; `Sandbox.Timedout` or a runtime error (`AggregateError`, `Error`, …) is a failed invocation.
+- `message`: the Lambda's `errorMessage`. When it is empty (a failed connect throws an `AggregateError` with no message), the message is the `errorType`, plus `code` and `errno` when present, so the error is never blank.
+- `code`, `errno` and `trace`: copied when the payload carries them.
+
+```typescript
+import { LambdaPostgresQueryError, query } from '@ttoss/lambda-postgres-query';
+
+try {
+  await query('SELECT * FROM users');
+} catch (error) {
+  if (
+    error instanceof LambdaPostgresQueryError &&
+    error.errorType !== 'DatabaseError'
+  ) {
+    // The invocation failed before Postgres answered: safe to retry.
+  }
+  throw error;
+}
+```
+
 ### `handler`
 
 AWS Lambda handler for processing database queries inside the VPC. It reads `DATABASE_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `DATABASE_HOST`, and `DATABASE_PORT` from the Lambda environment. Those variables are injected from each function's `databaseParameters` mapping.
